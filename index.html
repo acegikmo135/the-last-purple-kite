@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>The Last Purple Kite</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="stage"></canvas>
+
+<button id="muteBtn" class="round small" aria-label="Sound"></button>
+<div id="dots"></div>
+<div id="hint"></div>
+
+<div id="bottombar">
+  <div id="ctl">
+    <div id="palette" class="row"></div>
+    <div id="decos" class="row"></div>
+    <div id="sliderBox"><span id="sliderLabel"></span><input id="slider" type="range" min="0" max="30" step="1" value="0" aria-label="Real kites"></div>
+  </div>
+  <div id="buttons">
+    <button id="editBtn" class="round purple" aria-label="Edit"></button>
+    <button id="resetBtn" class="round orange" aria-label="Again"></button>
+    <button id="fastBtn" class="round blue" aria-label="Fast forward"></button>
+    <button id="nextBtn" class="round green big" aria-label="Next"></button>
+  </div>
+</div>
+
+<div id="fade"></div>
+<div id="start">
+  <h1><span>The</span> <span>Last</span> <span>Purple</span> <span>Kite</span></h1>
+  <button id="startBtn" class="round green huge" aria-label="Play"></button>
+</div>
+
+<script src="js/util.js"></script>
+<script src="js/sim.js"></script>
+<script src="js/sound.js"></script>
+<script src="js/art.js"></script>
+<script src="js/machine.js"></script>
+<script src="js/game.js"></script>
+</body>
+</html>
