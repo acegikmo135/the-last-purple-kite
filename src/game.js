@@ -1,7 +1,16 @@
-'use strict';
 // ---------- UI, scenes and the main loop ----------
+import './style.css';
+import { Application, Container, Rectangle } from 'pixi.js';
+import { TAU, rand, pick, clamp, Ease, tween, killTweens, parts, txt, puff, hearts, popText, confetti, splat, updateParts, drawParts } from './util.js';
+import { SKY_SIZE, COLORS, PURPLE, PIP, makeKite, countColor, makeOriginalSky, makeSandboxSky, makeLayout } from './sim.js';
+import { Sound } from './sound.js';
+import { drawKite, drawBg, drawCopybot } from './art.js';
+import { Machine } from './machine.js';
+import { Gfx } from './gfx.js';
+import { view, area } from './state.js';
+
 const $ = id => document.getElementById(id);
-const canvas = $('stage'), g = canvas.getContext('2d');
+let app, g, canvas, iconGfx, iconLayer;
 let W = 0, H = 0, time = 0;
 const pointer = { x: 0, y: 0, down: false };
 
@@ -18,7 +27,6 @@ const ICON = {
 
 // ---- UI helpers ----
 const UI = {
-  top: 96, bottom: 0,
   hint(s) { const h = $('hint'); if (h.textContent === s) return; h.textContent = s; h.classList.remove('pop'); void h.offsetWidth; h.classList.add('pop'); },
   show(id, on, display = 'flex') { $(id).style.display = on ? display : 'none'; },
   // buttons({next:'arrow'|'play', reset, fast, edit})
@@ -30,12 +38,11 @@ const UI = {
   },
   fastIcon(auto) { $('fastBtn').innerHTML = auto ? ICON.pause : ICON.fast; },
   measure() {
-    this.top = H < 520 ? 72 : 116;
+    view.top = H < 520 ? 72 : 116;
     const bar = $('bottombar'), kids = [...bar.querySelectorAll('#buttons > *, #ctl > *')].some(e => e.style.display && e.style.display !== 'none');
-    this.bottom = kids ? Math.max(0, H - bar.getBoundingClientRect().top) : 0;
+    view.bottom = kids ? Math.max(0, H - bar.getBoundingClientRect().top) : 0;
   },
 };
-const area = () => ({ x: 0, y: UI.top, w: W, h: Math.max(120, H - UI.top - UI.bottom) });
 
 // palette of colour swatches (scene 2 uses 7, sandbox uses 8)
 let selColor = 0, selDeco = 1, onPaletteChange = null;
@@ -55,8 +62,12 @@ function buildDecos() {
     d.appendChild(b);
   }
 }
-function drawDecoIcons() {
-  [...$('decos').children].forEach((b, i) => { const c = b.firstChild.getContext('2d'); c.clearRect(0, 0, 80, 80); drawKite(c, 40, 34, 24, makeKite(selColor, i, true), 0, { rot: 0, tailN: 2 }); });
+function drawDecoIcons() {   // little kite pictures on the decoration buttons, drawn with Pixi then copied over
+  [...$('decos').children].forEach((b, i) => {
+    iconGfx.begin(); drawKite(iconGfx, 40, 34, 24, makeKite(selColor, i, true), 0, { rot: 0, tailN: 2 });
+    const cv = app.renderer.extract.canvas({ target: iconLayer, frame: new Rectangle(0, 0, 80, 80), resolution: 1 });
+    const c = b.firstChild.getContext('2d'); c.clearRect(0, 0, 80, 80); c.drawImage(cv, 0, 0);
+  });
 }
 function tapFeedback(x, y) { Sound.pop(); puff(x, y, '#fff', 6); }
 
@@ -96,7 +107,7 @@ const S1 = {
     let tx, ty;
     if (this.drag) { tx = pointer.x + this.off.x; ty = pointer.y + this.off.y; }
     else { tx = W / 2 + Math.sin(time * 0.8) * W * 0.04; ty = H * 0.42 + Math.sin(time * 1.3) * H * 0.025; }
-    tx = clamp(tx, s, W - s); ty = clamp(ty, UI.top + s * 0.8, H * 0.8 - s);
+    tx = clamp(tx, s, W - s); ty = clamp(ty, view.top + s * 0.8, H * 0.8 - s);
     const k = this.drag ? 120 : 14, c = this.drag ? 16 : 3.5;
     p.vx += ((tx - p.x) * k - p.vx * c) * dt; p.vy += ((ty - p.y) * k - p.vy * c) * dt;
     p.x += p.vx * dt; p.y += p.vy * dt; p.gT = Math.max(0, p.gT - dt);
@@ -363,7 +374,7 @@ function go(n, instant) {
   if (busy) return; busy = true;
   const swap = () => {
     if (scene && scene.leave) scene.leave();
-    tweens.length = 0; parts.length = 0; $('resetBtn').classList.remove('glow');
+    killTweens(); parts.length = 0; $('resetBtn').classList.remove('glow');
     cur = n; scene = scenes[n]; scene.enter();
     [...$('dots').children].forEach((e, i) => e.classList.toggle('on', i === n));
     $('fade').style.opacity = 0; Sound.ambientTo(1, 0.5); busy = false;
@@ -373,19 +384,19 @@ function go(n, instant) {
 }
 
 function resize() {
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
-  W = window.innerWidth; H = window.innerHeight; canvas.width = W * dpr; canvas.height = H * dpr; g.setTransform(dpr, 0, 0, dpr, 0, 0); UI.measure();
+  W = view.W = window.innerWidth; H = view.H = window.innerHeight; if (app) app.renderer.resize(W, H); UI.measure();
 }
-window.addEventListener('resize', resize);
 
 function setPointer(e) { pointer.x = e.clientX; pointer.y = e.clientY; }
+function bindInput() {
 canvas.addEventListener('pointerdown', e => {
-  setPointer(e); pointer.down = true; canvas.setPointerCapture(e.pointerId);
-  if (scene && !(scene.down && scene.down(pointer.x, pointer.y))) tapFeedback(pointer.x, pointer.y);
-});
-canvas.addEventListener('pointermove', e => { setPointer(e); if (scene && scene.move) scene.move(pointer.x, pointer.y); });
-const release = e => { setPointer(e); pointer.down = false; if (scene && scene.up) scene.up(pointer.x, pointer.y); };
-canvas.addEventListener('pointerup', release); canvas.addEventListener('pointercancel', release);
+    setPointer(e); pointer.down = true; canvas.setPointerCapture(e.pointerId);
+    if (scene && !(scene.down && scene.down(pointer.x, pointer.y))) tapFeedback(pointer.x, pointer.y);
+  });
+  canvas.addEventListener('pointermove', e => { setPointer(e); if (scene && scene.move) scene.move(pointer.x, pointer.y); });
+  const release = e => { setPointer(e); pointer.down = false; if (scene && scene.up) scene.up(pointer.x, pointer.y); };
+  canvas.addEventListener('pointerup', release); canvas.addEventListener('pointercancel', release);
+}
 
 // every button also pops, puffs and (some) do their job
 document.addEventListener('click', e => {
@@ -398,17 +409,26 @@ $('fastBtn').onclick = () => scene.onFast && scene.onFast();
 $('editBtn').onclick = () => scene.onEdit && scene.onEdit();
 $('muteBtn').onclick = () => { $('muteBtn').innerHTML = Sound.toggle() ? ICON.off : ICON.on; };
 
-let lastT = 0;
-function frame(ts) {
-  const dt = Math.min(0.05, (ts - lastT) / 1000 || 0.016); lastT = ts; time += dt;
-  updateTweens(dt); if (scene && scene.update) scene.update(dt); updateParts(dt);
-  drawBg(g, W, H, time); if (scene) scene.draw(g, time); drawParts(g);
-  requestAnimationFrame(frame);
+function frame() {
+  const dt = Math.min(0.05, app.ticker.deltaMS / 1000); time += dt;
+  if (scene && scene.update) scene.update(dt);
+  updateParts(dt);
+  g.begin(); drawBg(g, W, H, time); if (scene) scene.draw(g, time); drawParts(g);
 }
 
-// boot
-resize(); buildDots(); $('muteBtn').innerHTML = Sound.isMuted() ? ICON.off : ICON.on;
-$('startBtn').innerHTML = ICON.play; $('resetBtn').innerHTML = ICON.reset; $('editBtn').innerHTML = ICON.edit; UI.fastIcon(false);
-go(0, true); requestAnimationFrame(frame);
-$('startBtn').onclick = () => { Sound.init(); $('start').classList.add('gone'); };
-$('muteBtn').addEventListener('pointerdown', () => Sound.init());
+// boot: Pixi app first, then the first scene
+async function boot() {
+  app = new Application();
+  await app.init({ resizeTo: window, background: '#4fb3ff', antialias: true, resolution: Math.min(window.devicePixelRatio || 1, 2), autoDensity: true });
+  canvas = app.canvas; canvas.id = 'stage'; document.body.prepend(canvas);
+  const layer = new Container(); app.stage.addChild(layer); g = new Gfx(layer);
+  iconLayer = new Container(); iconGfx = new Gfx(iconLayer);
+  window.addEventListener('resize', resize);
+  resize(); bindInput(); buildDots();
+  $('muteBtn').innerHTML = Sound.isMuted() ? ICON.off : ICON.on;
+  $('startBtn').innerHTML = ICON.play; $('resetBtn').innerHTML = ICON.reset; $('editBtn').innerHTML = ICON.edit; UI.fastIcon(false);
+  go(0, true); app.ticker.add(frame);
+  $('startBtn').onclick = () => { Sound.init(); $('start').classList.add('gone'); };
+  $('muteBtn').addEventListener('pointerdown', () => Sound.init());
+}
+boot();

@@ -1,7 +1,11 @@
-'use strict';
+import { TAU, FONT, rand, randInt, pick, clamp, lerp, Ease, tween, rr, starPath, txt, puff, splat } from './util.js';
+import { COLORS, SKY_SIZE, nextSky, countColor, makeKite } from './sim.js';
+import { drawKite, drawCopybot, drawLever, leverGeom } from './art.js';
+import { Sound } from './sound.js';
+import { view, area } from './state.js';
 // ---------- the Copybot machine: board of 30 kites + lever + histogram ----------
 // Used by scenes 3, 4, 5 and 6. The rules live in nextSky() (sim.js); this is just the show.
-class Machine {
+export class Machine {
   constructor(o) {
     this.original = o.original;       // the real sky
     this.tracked = o.tracked;         // colour index of the rare kite
@@ -26,7 +30,7 @@ class Machine {
   say(s, secs = 1.3, mood = 'smug') { this.bubble = s; this.bubbleT = secs; this.mood = mood; }
 
   layout() {
-    const A = area(), land = W > H * 1.1, ui = 34, histH = clamp(A.h * 0.2, 54, 96);
+    const { W, H } = view, A = area(), land = W > H * 1.1, ui = 34, histH = clamp(A.h * 0.2, 54, 96);
     let bw, bh, bx, by, cx, lx, gy, u;
     if (land) {
       bh = A.h - histH - ui - 16; bw = bh * 1.2; if (bw > W * 0.52) { bw = W * 0.52; bh = bw / 1.2; }
@@ -89,12 +93,12 @@ class Machine {
 
   // ---- drawing ----
   draw(g, t) {
-    const L = this.layout(), { bx, by, bw, bh, u } = L, cw = bw / 6, ch = bh / 5;
+    const { W } = view, L = this.layout(), { bx, by, bw, bh, u } = L, cw = bw / 6, ch = bh / 5;
     const shake = this.paint > 0 ? (Math.random() - 0.5) * 3 * this.paint : 0;
     g.save(); g.translate(shake, 0);
     // frame + painting
     rr(g, bx - 10, by - 10, bw + 20, bh + 20, 18); g.fillStyle = '#c98a4b'; g.fill(); g.strokeStyle = '#8a5a2b'; g.lineWidth = 5; g.stroke();
-    rr(g, bx, by, bw, bh, 10); const bg = g.createLinearGradient(0, by, 0, by + bh); bg.addColorStop(0, '#bfe9ff'); bg.addColorStop(1, '#eafaff'); g.fillStyle = bg; g.fill();
+    rr(g, bx, by, bw, bh, 10); g.fillStyle = g.linearGradient(0, by, 0, by + bh, [[0, '#bfe9ff'], [1, '#eafaff']]); g.fill();
     if (this.showReal) for (let i = 0; i < this.realCount; i++) {
       rr(g, bx + (i % 6) * cw + 2, by + Math.floor(i / 6) * ch + 2, cw - 4, ch - 4, 8);
       g.fillStyle = `rgba(255,205,40,${0.4 + Math.sin(t * 4) * 0.08})`; g.fill();
@@ -126,7 +130,7 @@ class Machine {
     this.colors.forEach((c, i) => {
       const cx = bx + (i + 0.5) * sw, bwid = sw * 0.5, v = this.bars[i], h = Math.max(0, v / this.scaleMax * hh), tr = c === this.tracked;
       if (this.seen[i] && countColor(this.sky, c) === 0 && v < 0.2) {
-        g.setLineDash([4, 4]); g.strokeStyle = tr ? '#c92a42' : 'rgba(0,0,0,0.3)'; g.lineWidth = 2; rr(g, cx - bwid / 2, hy + hh - 14, bwid, 14, 4); g.stroke(); g.setLineDash([]);
+        g.strokeStyle = tr ? '#c92a42' : 'rgba(0,0,0,0.3)'; g.lineWidth = 2; rr(g, cx - bwid / 2, hy + hh - 14, bwid, 14, 4); g.stroke();
       } else if (h > 0.5) {
         rr(g, cx - bwid / 2, hy + hh - h, bwid, h, 5); g.fillStyle = COLORS[c].main; g.fill();
         g.strokeStyle = tr ? '#fff' : COLORS[c].dark; g.lineWidth = tr ? 3 : 2; g.stroke();
@@ -149,8 +153,8 @@ class Machine {
     }
     // speech bubble
     if (this.bubbleT > 0 && this.bubble) {
-      const fs = clamp(u * 0.42, 16, 30); g.font = `800 ${fs}px ${FONT}`;
-      const bwid = g.measureText(this.bubble).width + 24, bxx = L.cx + u * 0.3, byy = L.gy - 3.2 * u;
+      const fs = clamp(u * 0.42, 16, 30);
+      const bwid = g.measure(this.bubble, fs) + 24, bxx = L.cx + u * 0.3, byy = L.gy - 3.2 * u;
       rr(g, bxx, byy - fs * 0.8, bwid, fs * 1.6, 14); g.fillStyle = '#fff'; g.fill(); g.strokeStyle = '#2b2d5c'; g.lineWidth = 3; g.stroke();
       g.beginPath(); g.moveTo(bxx + 10, byy + fs * 0.8); g.lineTo(bxx - 6, byy + fs * 1.4); g.lineTo(bxx + 26, byy + fs * 0.8); g.fillStyle = '#fff'; g.fill();
       txt(g, this.bubble, bxx + bwid / 2, byy, fs, '#2b2d5c', 'center', null);

@@ -1,12 +1,13 @@
-'use strict';
+import { TAU, rand, clamp, lerp, rr, starPath } from './util.js';
+import { COLORS } from './sim.js';
 // ---------- all art is drawn in code ----------
 
-function kitePath(g, s) {
+export function kitePath(g, s) {
   g.beginPath(); g.moveTo(0, -s); g.lineTo(0.62 * s, -0.12 * s); g.lineTo(0, 0.9 * s); g.lineTo(-0.62 * s, -0.12 * s); g.closePath();
 }
 
 // o: {rot, sx, sy, mood:'happy'|'giggle'|'sad'|'wow', wig, look:{x,y}, alpha, seed, tailN}
-function drawKite(g, x, y, s, k, t, o = {}) {
+export function drawKite(g, x, y, s, k, t, o = {}) {
   const col = COLORS[k.c], seed = o.seed || 0, wig = o.wig || 0;
   const rot = o.rot !== undefined ? o.rot : Math.sin(t * 1.8 + seed) * 0.12;
   g.save(); g.translate(x, y); g.rotate(rot); g.scale(o.sx || 1, o.sy || 1);
@@ -29,13 +30,15 @@ function drawKite(g, x, y, s, k, t, o = {}) {
   // body: two halves
   kitePath(g, s); g.fillStyle = col.main; g.fill();
   g.beginPath(); g.moveTo(0, -s); g.lineTo(-0.62 * s, -0.12 * s); g.lineTo(0, 0.9 * s); g.closePath(); g.fillStyle = col.light; g.fill();
-  // decoration (clipped to the body)
+  // decoration (drawn to stay inside the diamond)
   if (k.d) {
-    g.save(); kitePath(g, s); g.clip(); g.fillStyle = 'rgba(255,255,255,0.9)';
-    if (k.d === 1) for (const yy of [-0.5, -0.12, 0.26]) g.fillRect(-s, yy * s, 2 * s, 0.11 * s);
+    g.fillStyle = 'rgba(255,255,255,0.9)';
+    if (k.d === 1) for (const yy of [-0.5, -0.12, 0.26]) {   // stripes: slices of the diamond
+      const hw = y => 0.62 * s * (y < -0.12 * s ? (y + s) / (0.88 * s) : (0.9 * s - y) / (1.02 * s)), y0 = yy * s, y1 = y0 + 0.11 * s;
+      g.beginPath(); g.moveTo(-hw(y0), y0); g.lineTo(hw(y0), y0); g.lineTo(hw(y1), y1); g.lineTo(-hw(y1), y1); g.closePath(); g.fill();
+    }
     if (k.d === 2) for (const [dx, dy] of [[-0.25, -0.45], [0.25, -0.45], [0, -0.05], [-0.22, 0.35], [0.22, 0.35]]) { g.beginPath(); g.arc(dx * s, dy * s, 0.1 * s, 0, TAU); g.fill(); }
-    if (k.d === 3) { g.translate(0, -0.1 * s); starPath(g, 0.42 * s); g.fill(); }
-    g.restore();
+    if (k.d === 3) { g.save(); g.translate(0, -0.1 * s); starPath(g, 0.42 * s); g.fill(); g.restore(); }
   }
   // spars + outline
   g.strokeStyle = 'rgba(255,255,255,0.55)'; g.lineWidth = Math.max(1, s * 0.035);
@@ -71,11 +74,10 @@ function drawKite(g, x, y, s, k, t, o = {}) {
 }
 
 // ----- background: sky, sun, clouds, wind, sea, sand, bunting -----
-const clouds = Array.from({ length: 7 }, () => ({ x: rand(0, 1.3), y: rand(0.04, 0.5), s: rand(0.6, 1.3), v: rand(0.004, 0.012) }));
-function drawBg(g, W, H, t) {
+export const clouds = Array.from({ length: 7 }, () => ({ x: rand(0, 1.3), y: rand(0.04, 0.5), s: rand(0.6, 1.3), v: rand(0.004, 0.012) }));
+export function drawBg(g, W, H, t) {
   const hz = H * 0.8;
-  const sk = g.createLinearGradient(0, 0, 0, hz); sk.addColorStop(0, '#4fb3ff'); sk.addColorStop(1, '#cdf2ff');
-  g.fillStyle = sk; g.fillRect(0, 0, W, H);
+  g.fillStyle = g.linearGradient(0, 0, 0, hz, [[0, '#4fb3ff'], [1, '#cdf2ff']]); g.fillRect(0, 0, W, H);
   // sun
   const sr = Math.min(W, H) * 0.07, sx = W * 0.88, sy = H * 0.13;
   g.save(); g.translate(sx, sy); g.rotate(t * 0.2); g.fillStyle = '#ffe66b';
@@ -96,8 +98,7 @@ function drawBg(g, W, H, t) {
     g.arc(x + 120, y - 8, 8, Math.PI / 2, -Math.PI); g.stroke();
   }
   // sea
-  const sea = g.createLinearGradient(0, hz, 0, H * 0.9); sea.addColorStop(0, '#35d0ea'); sea.addColorStop(1, '#1c9fd6');
-  g.fillStyle = sea; g.fillRect(0, hz, W, H - hz);
+  g.fillStyle = g.linearGradient(0, hz, 0, H * 0.9, [[0, '#35d0ea'], [1, '#1c9fd6']]); g.fillRect(0, hz, W, H - hz);
   g.strokeStyle = 'rgba(255,255,255,0.6)'; g.lineWidth = 2;
   for (let r = 0; r < 3; r++) {
     g.beginPath();
@@ -113,14 +114,14 @@ function drawBg(g, W, H, t) {
   g.strokeStyle = '#8a5a2b'; g.lineWidth = 2; g.beginPath(); g.moveTo(0, by); g.quadraticCurveTo(W / 2, by + sag * 2, W, by); g.stroke();
   const nf = Math.max(8, Math.round(W / 46));
   for (let i = 1; i < nf; i++) {
-    const u = i / nf, px = u * W, py = by + 2 * sag * u * (1 - u) * 2 * 0.5 * 2 / 2 * 1; // quadratic point y
+    const u = i / nf, px = u * W;
     const qy = (1 - u) * (1 - u) * by + 2 * (1 - u) * u * (by + sag * 2) + u * u * by;
     g.fillStyle = COLORS[i % 6].main; g.beginPath(); g.moveTo(px - 9, qy); g.lineTo(px + 9, qy); g.lineTo(px, qy + 20); g.fill();
   }
 }
 
 // ----- Copybot: overconfident robot painter. (x,y) = ground centre, u = size -----
-function drawCopybot(g, x, y, u, t, o = {}) {
+export function drawCopybot(g, x, y, u, t, o = {}) {
   const mood = o.mood || 'smug', paint = o.paint || 0, bob = Math.sin(t * 3) * 0.03 * u + (o.squash || 0) * u;
   g.save(); g.translate(x, y - bob); g.lineJoin = 'round'; g.lineCap = 'round';
   const metal = '#9fb4c9', metalD = '#4d6580', ink = '#2b2d5c';
@@ -169,12 +170,12 @@ function drawCopybot(g, x, y, u, t, o = {}) {
 }
 
 // ----- lever. (x,y) = ground centre of the base, u = size. pull 0 (up) .. 1 (down) -----
-function leverGeom(x, y, u, pull) {
+export function leverGeom(x, y, u, pull) {
   const px = x - 0.1 * u, py = y - 0.55 * u, L = 1.2 * u, a = lerp(-55, 35, pull) * Math.PI / 180;
   return { px, py, L, bx: px + Math.cos(a) * L, by: py + Math.sin(a) * L,
     top: py + Math.sin(-55 * Math.PI / 180) * L, bottom: py + Math.sin(35 * Math.PI / 180) * L };
 }
-function drawLever(g, x, y, u, pull, shake) {
+export function drawLever(g, x, y, u, pull, shake) {
   g.save(); g.translate((Math.random() - 0.5) * shake * u * 0.3, (Math.random() - 0.5) * shake * u * 0.3);
   const L = leverGeom(x, y, u, pull);
   rr(g, x - 0.55 * u, y - 0.7 * u, 1.1 * u, 0.7 * u, 0.15 * u); g.fillStyle = '#5b6b84'; g.fill(); g.strokeStyle = '#2f3b52'; g.lineWidth = u * 0.07; g.stroke();
