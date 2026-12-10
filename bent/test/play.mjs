@@ -39,29 +39,31 @@ for (const [name, w, h, touch] of sizes) {
   let g = await guide(); assert.ok(g && g.hring, 'a ring should show where the white dot goes'); let hs = await handles(); const hinge = hs.find(h => h.kind === 'hinge');
   await shot('2-onebend'); await dragData(hinge, g.hring); await wait(200);
   g = await guide(); assert.ok(g.ring, 'after the hinge is placed, a ring should show where the orange dot goes'); hs = await handles(); const tip = hs.find(h => h.kind === 'tip');
-  await dragData(tip, g.ring); await wait(300);
+  const sBefore = await score(); await dragData(tip, g.ring); await wait(300); assert.ok(await score() > sBefore + 5, 'the orange dot should help');
+  await p.click('#undoBtn', { force: true }); await wait(150); assert.ok(Math.abs(await score() - sBefore) < 0.01, 'undo should take the orange drag back');
+  g = await guide(); hs = await handles(); await dragData(hs.find(h => h.kind === 'tip'), g.ring); await wait(300);
   assert.ok(await score() > 97, 'dragging both dots into their rings should copy the corner exactly (got ' + await score() + ')');
   assert.ok(await visible('#nextBtn'), 'Next should appear'); await shot('2c-corner'); await next();
-  // 4. many neurons: press +Neuron, then REALLY drag orange dots into their rings. A drop in a ring can never lower the match. "Tune all" finishes the job.
-  assert.equal(await sceneNow(), 3); b = await box(); let last = await score(), drags = 0, adds = 0;
-  assert.equal(await p.evaluate(() => window.__bent.S.model.ns.length), 0);
-  while (adds < 6) {
-    await p.click('#addBtn', { force: true }); adds++; await wait(200);
-    const nBefore = await score(); assert.ok(Math.abs(nBefore - last) < 0.6, `a new neuron starts with no bend, so the match should not change (${last} -> ${nBefore})`); last = nBefore;
-    for (let t = 0; t < 4; t++) {
-      const gg = await guide(); if (!gg.ring || gg.ring.snap) break;
-      const sel = await p.evaluate(() => window.__bent.S.sel), tp = (await handles()).find(h => h.kind === 'tip' && h.i === sel); assert.ok(tp, 'the selected neuron has an orange dot');
-      assert.ok(Math.abs(gg.ring.y) < 1.2, 'the ring must be on the chart (y=' + gg.ring.y + ')');
-      await dragData(tp, gg.ring); drags++; await wait(150); const now = await score(); assert.ok(now >= last - 0.6, `dropping a dot in its ring must not hurt (${last} -> ${now})`); last = now;
-    }
+  // 4. many neurons: every neuron is a corner. Really drag each dot onto its ring; a drag moves only that corner.
+  assert.equal(await sceneNow(), 3); b = await box();
+  const vh = () => p.evaluate(() => { const { plot, S } = window.__bent; return plot.handles(S.model, { vertexHandles: true, sel: S.sel }); });
+  const settle = async () => { let n = 0; for (let t = 0; t < 30; t++) { const g2 = await guide(), r = g2.rings.find(q => !q.snap); if (!r) return n; const h = (await vh()).find(q => Math.abs(q.x - r.x) < 1e-6); assert.ok(h, 'a corner handle sits under every ring'); await dragData(h, r); n++; } throw new Error('rings never settled'); };
+  let last = await score(), drags = await settle(), adds = 0; assert.ok(drags <= 3, 'two ends need about two drags (' + drags + ')'); last = await score();
+  while (last < 85 && adds < 7) {
+    const k0 = await p.evaluate(() => window.__bent.S.model.ns.length), s0 = await score(); await p.click('#addBtn', { force: true }); adds++; await wait(200);
+    assert.equal(await p.evaluate(() => window.__bent.S.model.ns.length), k0 + 1); assert.ok(Math.abs(await score() - s0) < 0.01, 'a new corner starts on the line, so nothing changes');
+    drags += await settle(); const now = await score(); assert.ok(now >= last - 0.6, `every corner should help (${last} -> ${now})`); last = now;
   }
-  const byHand = last; await p.click('#tuneBtn', { force: true }); await wait(1300); last = await score();
-  console.log('  many: ' + adds + ' neurons, ' + drags + ' real drags -> ' + Math.round(byHand) + '%, then Tune all -> ' + Math.round(last) + '%');
-  assert.ok(last >= 83, 'six neurons plus Tune all should reach 83% (got ' + last + ')'); assert.ok(last > byHand + 1, 'Tune all should beat dragging each neuron once');
+  console.log('  many: ' + adds + ' corners, ' + drags + ' real drags -> ' + Math.round(last) + '%'); assert.ok(last >= 85, 'corners dragged onto the curve should reach 85% (got ' + last + ')');
   await wait(400); assert.ok(await visible('#nextBtn'), 'Next should appear'); await shot('3-many');
-  { const t2 = (await handles()).find(h => h.kind === 'tip'); await dragData(t2, { x: t2.x, y: t2.y - 0.3 }); await wait(200); const worse = await score(); assert.ok(worse < last - 1, 'pulling it away should hurt'); }
-  // "Do it for me" tunes everything
-  await p.click('#hintBtn', { force: true }); await wait(250); await p.click('#hintDo', { force: true }); await wait(1800); assert.ok(await score() >= last - 0.5, '"Do it for me" should restore at least the same match');
+  // undo takes the last drag back; Tune all puts everything on the curve
+  { const h = (await vh())[2], before = await score(); await dragData(h, { x: h.x, y: h.y - 0.35 }); await wait(150); assert.ok(await score() < before - 1, 'pulling a corner off should hurt');
+    await p.click('#undoBtn', { force: true }); await wait(150); assert.ok(Math.abs(await score() - before) < 0.01, 'undo should put the corner back'); 
+    await dragData((await vh())[2], { x: h.x, y: h.y - 0.35 }); await p.click('#tuneBtn', { force: true }); await wait(1300); assert.ok(await score() >= before - 0.01, 'Tune all puts every corner on the curve'); }
+  // the hint knows what you are doing: pull one off, ask, and "Do this step" puts it back
+  { const h = (await vh())[3]; await dragData(h, { x: h.x, y: h.y + 0.4 }); const bad = await score(); await p.click('#hintBtn', { force: true }); await wait(250);
+    assert.ok((await p.$eval('#hintText', e => e.textContent)).includes('Drag the orange dot'), 'hint should say what to do next'); await p.click('#hintShow', { force: true }); await wait(300);
+    await p.click('#hintBtn', { force: true }); await wait(250); await p.click('#hintDo', { force: true }); await wait(1200); assert.ok(await score() > bad + 0.5, 'Do this step should fix a corner'); }
   // the Hint button: opens a card with text, and "Do it for me" really does it
   await p.click('#hintBtn', { force: true }); await wait(250); assert.ok(await visible('#hintCard'), 'the hint card should open'); assert.ok((await p.$eval('#hintText', e => e.textContent)).length > 40); await shot('3h-hint');
   await p.click('#hintClose', { force: true }); await wait(150); assert.ok(!(await visible('#hintCard')), 'the hint card should close'); await next();

@@ -8,7 +8,7 @@
 //   5. let the computer learn                 (tiny nudges downhill)
 //   6. sandbox: draw any curve                (payoff)
 // ---------------------------------------------------------------------------
-import { Model, TARGETS, makeProblem, match, bestLine, Trainer, strokeToProblem, clamp, lsAmounts, condAmount, bestHinge, planNeurons } from './model.js';
+import { Model, TARGETS, makeProblem, match, bestLine, Trainer, strokeToProblem, clamp, lsAmounts, bestHinge, targetAt, vertexXs, setVertices, planKnots } from './model.js';
 import { Plot, drawSpark } from './plot.js';
 import { Net } from './net.js';
 import { sound } from './sound.js';
@@ -21,6 +21,7 @@ const plot = new Plot($('plot')), net = new Net($('net'));
 
 // ---------------------------------------------------------------- state
 const S = {
+  undo: [],
   i: -1, busy: false, time: 0, t0: 0, model: new Model(), prob: makeProblem(TARGETS.wave), sel: -1,
   drag: null, stroke: null, strokeStart: null, trainer: null, learning: false, steps: 0, hist: [], build: null, tween: null,
   keep: null, tw: [], lastAct: 0, pulse: false, glow: -1, goal: 95, done: false, bends: 8, shownMatch: -1,
@@ -29,7 +30,7 @@ const dpr2 = () => Math.min(window.devicePixelRatio || 1, 2);
 const live = t => { $('live').textContent = t; };
 
 // ---------------------------------------------------------------- tiny ui helpers
-const TOOLS = ['bestBtn', 'addBtn', 'tuneBtn', 'flipBtn', 'delBtn', 'buildBtn', 'learnBtn', 'resetBtn', 'bendsCtl', 'zigBtn', 'randBtn', 'saveBtn', 'codeBtn', 'wCtl', 'bCtl'];
+const TOOLS = ['bestBtn', 'undoBtn', 'addBtn', 'tuneBtn', 'flipBtn', 'delBtn', 'buildBtn', 'learnBtn', 'resetBtn', 'bendsCtl', 'zigBtn', 'randBtn', 'saveBtn', 'codeBtn', 'wCtl', 'bCtl'];
 function caption(text, hint) {
   const c = $('caption'); if (c.textContent !== text) { c.textContent = text; c.classList.remove('in'); void c.offsetWidth; c.classList.add('in'); live(text + (hint ? '. ' + hint : '')); }
   if (hint !== undefined) $('hint').textContent = hint;
@@ -89,7 +90,7 @@ const NZ = [
 const sgn = (n, d = 2) => (n < 0 ? '−' : '') + Math.abs(n).toFixed(d);
 const scenes = [
   { // 1. a straight line cannot copy a wave
-    name: 'line', cfg: { tools: ['bestBtn'], net: null, code: false },
+    name: 'line', cfg: { tools: ['bestBtn', 'undoBtn'], net: null, code: false },
     enter() {
       S.prob = makeProblem(TARGETS.wave); S.model = new Model(); S.model.setLineEnds(0.6, 0.25); S.sel = -1; this.moves = 0; this.revealed = false; this.touched = false; this.best = Math.round(match(Object.assign(new Model(), bestLine(S.prob)), S.prob)); S.goal = 101; S.pulse = true;
       caption('Copy the wave with one straight line', 'Drag the two dark dots up or down.');
@@ -130,13 +131,13 @@ const scenes = [
     handles: null,
   },
   { // 3. one neuron: make a corner out of a flat line
-    name: 'one', cfg: { tools: ['addBtn', 'codeBtn'], net: 'bend', code: true }, snap: true,
+    name: 'one', cfg: { tools: ['addBtn', 'undoBtn', 'codeBtn'], net: 'bend', code: true }, snap: true,
     enter() {
       S.prob = makeProblem(TARGETS.corner); S.model = new Model(); S.model.setLineEnds(0, 0); S.sel = -1; this.done = false; this.touched = false; S.goal = 101; this.ideal = null; this.phase = 0;
       caption('Here is a flat line. Make a corner.', 'Press + Neuron to add one bend.'); $('addBtn').disabled = false;
     },
     add() {
-      if (S.model.ns.length) return; S.sel = S.model.add(-0.55, 0.35, 1); this.ideal = bestHinge(S.model, S.prob, 0); this.touched = false; this.phase = 0; $('addBtn').disabled = true; sound.add(0);
+      if (S.model.ns.length) return; pushUndo(); S.sel = S.model.add(-0.55, 0.35, 1); this.ideal = bestHinge(S.model, S.prob, 0); this.touched = false; this.phase = 0; $('addBtn').disabled = true; sound.add(0);
       caption('Copy the dotted corner', 'Drag the white dot into its ring.');
     },
     amount() { return lsAmounts(S.model, S.prob)[0]; },
@@ -155,45 +156,53 @@ const scenes = [
       if (m >= 98) { this.done = true; caption('A perfect corner, from one neuron', 'White dot: where it bends. Orange dot: how steep.'); showNext(); }
       else if (S.time > 100) { this.done = true; caption('Close enough. Let us keep going', 'You can always press Hint.'); showNext(); }
     },
+    afterUndo() { this.done = false; $('nextBtn').style.display = 'none'; this.touched = false; this.phase = -1; if (!S.model.ns.length) { $('addBtn').disabled = false; caption('Here is a flat line. Make a corner.', 'Press + Neuron to add one bend.'); } },
     handles: { line: false, bend: true },
   },
-  { // 4. many neurons: each press adds one in a good spot; YOU drag its orange dot into the ring. The ring is the best joint setting.
-    name: 'many', cfg: { tools: ['addBtn', 'tuneBtn', 'codeBtn'], net: 'net', code: true, note: 'Each circle is a neuron. Its little picture is the bend it makes.' }, snap: true,
+  { // 4. many neurons: every neuron is one corner. Drag each corner onto the dotted curve; a corner moves only itself.
+    name: 'many', cfg: { tools: ['addBtn', 'undoBtn', 'tuneBtn', 'codeBtn'], net: 'net', code: true, note: 'Each circle is a neuron. Its little picture is the bend it makes.' }, snap: true,
     enter() {
-      S.prob = makeProblem(TARGETS.bumpy); S.model = new Model(); Object.assign(S.model, bestLine(S.prob)); S.sel = -1; this.done = false; S.goal = 75; this.k = 0; this.touched = true;
-      this.plan = planNeurons(S.prob, S.model, 8);
-      caption('Now add more neurons', 'Press + Neuron, then drag its orange dot into the green ring.'); $('addBtn').disabled = false;
+      S.prob = makeProblem(TARGETS.bumpy); S.model = new Model(); Object.assign(S.model, bestLine(S.prob)); S.sel = -1; this.done = false; S.goal = 85; this.k = 0; this.touched = true; this.coachUntil = 0; this.inSnap = false;
+      this.plan = planKnots(S.prob, 7); $('addBtn').disabled = false;
+      caption('Put both ends on the dotted curve', 'Drag each dark dot into its green ring.'); this.coachUntil = 4;
     },
-    // put the next neuron in its best spot with no bend yet; the player sets how steep (the ring shows the best amount)
-    add(quiet) {
-      if (this.k >= 8) return; const q = this.plan[this.k++]; S.sel = S.model.add(q.p, 0, q.s); this.sync(); if (quiet) return;
-      sound.add(this.k - 1); S.lastAct = S.time; this.say();
+    // every place the curve can bend (both ends and each neuron), with the height it should have to sit on the target
+    verts() { const m = S.model, { order, xs } = vertexXs(m); return xs.map((x, j) => { const y = m.f(x), ty = targetAt(S.prob, x); return { x, y, ty, j, ni: j === 0 ? -1 : j === xs.length - 1 ? -2 : order[j - 1], ok: Math.abs(y - ty) < 0.02 }; }); },
+    next() { const v = this.verts(); return v.find(q => !q.ok && q.ni === S.sel) || v.find(q => !q.ok && q.ni >= 0) || v.find(q => !q.ok); },
+    add() {
+      if (this.k >= this.plan.length) return; pushUndo(); const q = this.plan[this.k++]; S.sel = S.model.add(q.p, 0, q.s); this.sync(); sound.add(this.k - 1); this.coachUntil = S.time + 4;
+      caption(`Corner ${this.k}: drag it onto the dotted curve`, 'A neuron makes a corner. The curve bends where you put it.');
     },
-    say() { caption(`Neuron ${this.k}: drag its orange dot into the ring`, 'Every drop in a ring helps. Tap another neuron to tune it too.'); },
-    // "Tune all": every neuron at once to its best setting (glides). Same calculation the hint uses.
-    tune(cap = true) { const A = this.amounts(), from = S.model.ns.map(q => q.v); tween(1, e => S.model.ns.forEach((q, j) => { q.v = from[j] + (A[j] - from[j]) * e; })); sound.add(2); if (cap) caption('Tuned all of them', 'A calculation did that. In step 6 the computer finds them by trial and error.'); },
-    err(i) { const n = S.model.ns[i]; return Math.abs(this.one(i) - n.v) * tipD(n); },
-    // after a drop: jump to the next neuron that is still off its ring
+    sync() { $('addBtn').disabled = this.k >= this.plan.length; },
+    // slide every corner onto the curve (the Tune all button and the hint use it)
+    tune(cap = true, push = true) {
+      if (push) pushUndo(); const v = this.verts(), to = v.map(q => q.ty), from = v.map(q => q.y); sound.add(2);
+      tween(0.9, e => setVertices(S.model, from.map((y, i) => y + (to[i] - y) * e)));
+      if (cap) caption('All corners are on the curve', 'That is all it takes. More corners, closer copy.');
+    },
+    fitAll(to = 5) { pushUndo(); while (this.k < to) { const q = this.plan[this.k++]; S.sel = S.model.add(q.p, 0, q.s); } this.sync(); this.tune(false, false); caption(`${this.k} corners, all on the curve`, 'Now drag one off the curve and back.'); },
+    guide() {
+      const v = this.verts(), nx = this.next(), out = { labels: false, rings: v.map(q => ({ x: q.x, y: q.ty, snap: q.ok })), focus: nx ? nx.ni : null };
+      if (nx && (S.time < this.coachUntil || (!this.touched && false))) out.coach = { from: { x: nx.x, y: nx.y }, to: { x: nx.x, y: nx.ty } };
+      out.labels = !out.coach;
+      return out;
+    },
+    // a corner within a finger-width of the curve jumps onto it
+    snapY(h, y) { const q = this.verts().find(w => w.ni === h.i); if (!q) return y; const hit = Math.abs(y - q.ty) < 0.07; if (hit && !this.inSnap) sound.step(1); this.inSnap = hit; return hit ? q.ty : y; },
     dragEnd(d) {
-      if (!d || d.h.kind === 'line' || this.err(S.sel) > 0.015) return; let wi = -1, we = 0.03;
-      S.model.ns.forEach((n, i) => { const e = this.err(i); if (e > we) { we = e; wi = i; } });
-      if (wi >= 0) { S.sel = wi; caption(`Good. Neuron ${wi + 1} can improve too`, 'Its ring moved. Drag the orange dot into it, or press Tune all.'); }
-      else if (this.k < 8) { caption('All set. Add the next neuron', 'Or press Tune all to set every neuron at once.'); $('addBtn').classList.add('flash'); setTimeout(() => $('addBtn').classList.remove('flash'), 2600); }
+      this.inSnap = false; if (!d || d.h.kind !== 'vertex') return; const v = this.verts(), nx = this.next();
+      if (nx) { if (nx.ni >= 0) S.sel = nx.ni; caption(nx.ni >= 0 ? 'Good. Next: another corner' : 'Good. Now the other end', 'Drag its dot into the green ring.'); this.coachUntil = S.time + 3; }
+      else if (this.k < this.plan.length) { caption(this.k ? 'All on the curve. Add the next corner' : 'Both ends are on the curve. Add a corner', 'Press + Neuron. Every corner makes the copy closer.'); $('addBtn').classList.add('flash'); setTimeout(() => $('addBtn').classList.remove('flash'), 2600); }
     },
-    sync() { $('addBtn').disabled = this.k >= 8; },
-    amounts() { return lsAmounts(S.model, S.prob, 3e-4); },   // the best setting for all neurons at once (a calculation)
-    one(i) { return condAmount(S.model, S.prob, i); },      // the best setting for ONE neuron while the others stay (dropping it there never hurts)
-    guide() { const n = S.model.ns[S.sel]; if (!n) return { labels: true }; const v = this.one(S.sel), d = tipD(n), tx = n.p + n.s * d; return { labels: true, ring: { x: tx, y: S.model.f(tx) + (v - n.v) * d, snap: Math.abs(v - n.v) * d < 0.015 } }; },
-    snapTip(i) { const n = S.model.ns[i], v = this.one(i); if (Math.abs(v - n.v) * tipD(n) < 0.07 && n.v !== v) { n.v = v; sound.step(1); } },
-    fitAll(to = 5) { while (this.k < to) this.add(true); this.sync(); this.tune(false); caption(`${this.k} neurons, tuned`, 'Now try dragging one orange dot yourself.'); },
+    afterUndo() { this.k = S.model.ns.length; this.done = false; $('nextBtn').style.display = 'none'; this.sync(); caption(this.k ? `${this.k} ${this.k === 1 ? 'corner' : 'corners'}` : 'Put both ends on the dotted curve', 'Drag each dot into its green ring.'); },
     update() {
       if (this.done || S.tw.length) return; const ns = S.model.ns, m = Math.round(score());
-      if (m >= 74) { this.done = true; caption('Smooth. A curve is just bends, added up', 'Every neuron you add makes the copy closer.'); showNext(); }
-      else if (S.time > 120 && ns.length >= 3) { this.done = true; caption('Fiddly, right? Let us look inside', `${m}% so far. That is fine.`); showNext(); }
+      if (m >= 85) { this.done = true; caption('Smooth. A curve is just bends, added up', 'Each neuron is one corner. Enough corners look like a curve.'); showNext(); }
+      else if (S.time > 150 && ns.length >= 3) { this.done = true; caption('Good enough. Let us look inside', `${m}% so far. That is fine.`); showNext(); }
     },
     exit() { S.keep = S.model.clone(); },
-    count: () => `Neurons ${S.model.ns.length} of 8`,
-    handles: { line: false, bend: true },
+    count: () => `Neurons ${S.model.ns.length} of 7`,
+    handles: { line: false, bend: false, vertex: true },
   },
   { // 5. look inside: this IS a neural network
     name: 'inside', cfg: { tools: ['buildBtn', 'codeBtn'], net: 'net', code: true, note: 'x goes into every neuron. Each one makes a bend. Add the bends to the line and you get y.' },
@@ -251,7 +260,7 @@ const sc = () => scenes[S.i];
 async function go(i) {
   if (S.busy) return; S.busy = true;
   const old = sc(); if (old && old.exit) old.exit();
-  S.tw = []; closeHint(); S.lastAct = performance.now(); S.i = i; S.time = 0; S.userDrew = false; S.stroke = null; S.learning = false; S.build = null; S.glow = -1; S.drag = null; S.done = false;
+  S.tw = []; S.undo = []; closeHint(); S.lastAct = performance.now(); S.i = i; S.time = 0; S.userDrew = false; S.stroke = null; S.learning = false; S.build = null; S.glow = -1; S.drag = null; S.done = false;
   const s = scenes[i]; layout(s.cfg); setDots(i); s.enter(); S.shownMatch = -1; renderCode();
   if (s.name === 'inside' || s.name === 'many' || s.name === 'learn' || s.name === 'sandbox') net.resize();
   S.busy = false;
@@ -265,7 +274,7 @@ $('nextBtn').onclick = () => { sound.tap(); const cur = sc(); if (cur.advance &&
 $('againBtn').onclick = () => { $('end').hidden = true; go(0); };
 $('sandBtn').onclick = () => { $('end').hidden = true; go(scenes.findIndex(q => q.name === 'sandbox')); };
 $('addBtn').onclick = () => { sound.start(); const s = sc(); if (s.add) s.add(); };
-$('tuneBtn').onclick = () => { sound.start(); const s = sc(); if (s.tune && S.model.ns.length) s.tune(); };
+$('tuneBtn').onclick = () => { sound.start(); const s = sc(); if (s.tune) s.tune(); };
 $('flipBtn').onclick = () => { const n = S.model.ns[S.sel]; if (n) { n.s = -n.s; sound.tap(); } };
 $('delBtn').onclick = () => { if (S.sel < 0) return; S.model.ns.splice(S.sel, 1); S.sel = -1; sound.off(); const s = sc(); if (s.sync) s.sync(); };
 $('bestBtn').onclick = () => {
@@ -308,8 +317,16 @@ $('saveBtn').onclick = async () => {
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'my-bent-lines.png'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
 };
 
+// ---------------------------------------------------------------- undo: every drag, add and tune can be taken back
+const snapshot = () => ({ model: S.model.clone(), k: sc() ? sc().k : undefined, sel: S.sel });
+function pushUndo() { S.undo.push(snapshot()); if (S.undo.length > 60) S.undo.shift(); }
+function undo() {
+  const u = S.undo.pop(); if (!u) return; S.tw = []; S.model = u.model; S.sel = u.sel; const s = sc(); if (u.k !== undefined) s.k = u.k; if (s.afterUndo) s.afterUndo(); sound.tap(); live('Undone');
+}
+$('undoBtn').onclick = () => { sound.start(); undo(); };
+
 // ---------------------------------------------------------------- touching the chart
-const handleCfg = () => { const h = sc() ? sc().handles : null; return { lineHandles: !!(h && h.line), bendHandles: !!(h && h.bend), sel: S.sel }; };
+const handleCfg = () => { const h = sc() ? sc().handles : null; return { lineHandles: !!(h && h.line), bendHandles: !!(h && h.bend), vertexHandles: !!(h && h.vertex), sel: S.sel }; };
 function pos(e) { const r = plot.c.getBoundingClientRect(); return { px: e.clientX - r.left, py: e.clientY - r.top }; }
 $('plot').addEventListener('pointerdown', e => {
   sound.start(); const { px, py } = pos(e), s = sc(); if (!s) return;
@@ -317,15 +334,16 @@ $('plot').addEventListener('pointerdown', e => {
   const hs = plot.handles(S.model, handleCfg()); let best = null, bd = 1e9; const R = coarse ? 34 : 26;
   for (const h of hs) { const d = Math.hypot(plot.X(h.x) - px, plot.Y(h.y) - py) - (h.kind === 'tip' ? 6 : 0); if (d < R && d < bd) { bd = d; best = h; } }
   if (!best) return; plot.c.setPointerCapture(e.pointerId); s.touched = true;
-  S.drag = { h: best, offY: best.y - plot.iy(py), offX: best.x - plot.ix(px), moved: false };
-  if (best.kind !== 'line') { S.sel = best.i; const q = sc(); if (q.sync) q.sync(); }
+  S.drag = { h: best, offY: best.y - plot.iy(py), offX: best.x - plot.ix(px), moved: false, pre: snapshot() };
+  if (best.kind !== 'line' && !(best.kind === 'vertex' && best.i < 0)) { S.sel = best.i; const q = sc(); if (q.sync) q.sync(); }
   sound.tap();
 });
 $('plot').addEventListener('pointermove', e => {
   const { px, py } = pos(e);
   if (S.stroke) { const q = { x: plot.ix(px), y: clamp(plot.iy(py), -1.2, 1.2) }; const l = S.stroke[S.stroke.length - 1]; if (Math.hypot(q.x - l.x, q.y - l.y) > 0.004) S.stroke.push(q); return; }
-  const d = S.drag; if (!d) return; d.moved = true; const m = S.model, y = plot.iy(py) + d.offY;
-  if (d.h.kind === 'line') { const [yl, yr] = m.lineEnds(), v = clamp(y, -1.4, 1.4); d.h.i === 0 ? m.setLineEnds(v, yr) : m.setLineEnds(yl, v); }
+  const d = S.drag; if (!d) return; if (!d.moved) { S.undo.push(d.pre); if (S.undo.length > 60) S.undo.shift(); } d.moved = true; const m = S.model, y = plot.iy(py) + d.offY;
+  if (d.h.kind === 'vertex') { const q = sc(), vx = vertexXs(m), j = d.h.i === -1 ? 0 : d.h.i === -2 ? vx.xs.length - 1 : 1 + vx.order.indexOf(d.h.i), ys = vx.xs.map(x => m.f(x)); ys[j] = clamp(q.snapY ? q.snapY(d.h, y) : y, -1.2, 1.2); setVertices(m, ys); }
+  else if (d.h.kind === 'line') { const [yl, yr] = m.lineEnds(), v = clamp(y, -1.4, 1.4); d.h.i === 0 ? m.setLineEnds(v, yr) : m.setLineEnds(yl, v); }
   else if (d.h.kind === 'hinge') { m.ns[d.h.i].p = clamp(plot.ix(px) + d.offX, -0.95, 0.95); }
   else { const n = m.ns[d.h.i], room = n.s > 0 ? 1 - n.p : n.p + 1, dd = Math.min(0.4, Math.max(0.12, room)), tx = n.p + n.s * dd; n.v = clamp(n.v + (y - m.f(tx)) / dd, -9, 9); }
   const q = sc(); if (q.snap) { if (d.h.kind === 'hinge' && q.snapHinge) q.snapHinge(d.h.i); else if (d.h.kind === 'tip' && q.snapTip) q.snapTip(d.h.i); }
@@ -349,6 +367,12 @@ $('net').addEventListener('pointerdown', e => {
 // keyboard: [ and ] choose a handle, arrows move it
 $('plot').addEventListener('keydown', e => {
   const s = sc(); if (!s || !s.handles) return; const cfg = handleCfg(), m = S.model;
+  if (cfg.vertexHandles) {                                                                        // corners: [ and ] choose one, up and down move it
+    const hs = plot.handles(m, cfg); if (!hs.length) return; let k = S.kbd >= 0 && S.kbd < hs.length ? S.kbd : 0;
+    if (e.key === ']' || e.key === '[') { k = (k + (e.key === ']' ? 1 : hs.length - 1)) % hs.length; S.kbd = k; if (hs[k].i >= 0) S.sel = hs[k].i; live('Corner ' + (k + 1) + ' of ' + hs.length); e.preventDefault(); return; }
+    const dy = e.key === 'ArrowUp' ? 1 : e.key === 'ArrowDown' ? -1 : 0; if (!dy) return; e.preventDefault(); S.kbd = k; pushUndo();
+    const vx = vertexXs(m), h = hs[k], j = h.i === -1 ? 0 : h.i === -2 ? vx.xs.length - 1 : 1 + vx.order.indexOf(h.i), ys = vx.xs.map(x => m.f(x)); ys[j] = clamp(ys[j] + dy * 0.05, -1.2, 1.2); setVertices(m, ys); if (s.dragEnd) s.dragEnd({ h: { kind: 'vertex' } }); return;
+  }
   const ids = []; if (cfg.lineHandles) ids.push('L0', 'L1'); if (cfg.bendHandles) m.ns.forEach((n, i) => ids.push('B' + i));
   if (!ids.length) return; let k = S.kbd >= 0 && S.kbd < ids.length ? S.kbd : 0;
   if (e.key === ']' || e.key === '[') { k = (k + (e.key === ']' ? 1 : ids.length - 1)) % ids.length; S.kbd = k; if (ids[k][0] === 'B') S.sel = +ids.slice(k, k + 1)[0].slice(1); live(ids[k][0] === 'L' ? 'Line end ' + (+ids[k][1] + 1) : 'Neuron ' + (+ids[k].slice(1) + 1)); e.preventDefault(); return; }
@@ -369,50 +393,67 @@ function stepTweens(dt) {
 const setRange = (id, v) => { const r = $(id); r.value = v; r.dispatchEvent(new Event('input', { bubbles: true })); };
 
 // ---------------------------------------------------------------- the Hint button: what to do, a demo, or "just do it"
+const flash = id => { $(id).classList.add('flash'); setTimeout(() => $(id).classList.remove('flash'), 2600); };
 const HINTS = {
   line: () => ({
-    text: 'Drag the two dark dots up or down to tilt the orange line so it follows the wave. You will not get it perfect, because a straight line cannot bend. That is the whole point of this step.',
-    show: () => { sc().touched = true; $('bestBtn').click(); }, showLabel: 'Show the best line', doit: () => { sc().touched = true; $('bestBtn').click(); },
+    text: 'Goal: make the orange line follow the dotted wave.\n1. Grab a dark dot.\n2. Drag it up or down.\nIt will never fit well, because a straight line cannot bend. That is the point of this step.',
+    show: () => { const s = sc(); s.touched = false; }, showLabel: 'Show me how', doit: () => { sc().touched = true; $('bestBtn').click(); }, doLabel: 'Show the best line',
   }),
   neuron: () => {
     const z = S.nz.step, T = [
-      'A neuron is a tiny machine. A number goes in, a number comes out. Press the button to open it up and see what it does to the number.',
-      'w is the weight. The neuron multiplies every number by w. Drag the Weight slider: a bigger w makes a steeper line, and a negative w flips it upside down.',
-      'b is the bias. The neuron adds b to the result. Drag the Bias slider: the whole line slides up or down.',
-      'The cut: anything below zero becomes zero. A flat part, then a slope: that is one bend. Drag the sliders and watch where the corner moves. When you are ready, press Next.'][z];
+      'A neuron is a tiny calculator. One number goes in, one number comes out.\nPress the dark button at the bottom to open it up.',
+      'Part 1 of 3: multiply.\nThe neuron multiplies every number by w.\nDrag the Weight slider and watch the line tilt.',
+      'Part 2 of 3: add.\nThen it adds b to the answer.\nDrag the Bias slider and watch the line slide up and down.',
+      'Part 3 of 3: cut.\nAnything below zero becomes zero. So the line goes flat, then slopes up. That corner is the bend.\nMove a slider to see the corner move, then press Next.'][z];
     return {
       text: T,
       show: z === 0 ? null : () => { const id = z >= 2 ? 'bRange' : 'wRange', seq = z >= 2 ? [0.5, -0.5, 0] : [1.8, -1.2, 1.2]; let k = 0; const go1 = () => { if (k >= seq.length) return; const r = $(id), a = +r.value, b = seq[k++]; tween(0.8, e => setRange(id, a + (b - a) * e), go1); }; go1(); },
+      showLabel: 'Move it for me', doLabel: z === 3 || z === 0 ? 'Next step' : 'Do this step',
       doit: () => { if (z === 3 || z === 0) { $('nextBtn').click(); return; } const id = z === 1 ? 'wRange' : 'bRange', to = z === 1 ? 1.6 : -0.3, a = +$(id).value; tween(0.7, e => setRange(id, a + (to - a) * e), () => $('nextBtn').click()); },
     };
   },
   one: () => {
     const s = sc(), n = S.model.ns[0];
-    if (!n) return { text: 'Press the + Neuron button. It adds one neuron, which is one bend, on top of the flat line.', show: () => { $('addBtn').classList.add('flash'); setTimeout(() => $('addBtn').classList.remove('flash'), 2600); }, showLabel: 'Point at it', doit: () => s.add() };
+    if (!n) return { text: 'Press + Neuron at the bottom.\nIt adds one bend on top of the flat line.', show: () => flash('addBtn'), showLabel: 'Point at it', doit: () => s.add(), doLabel: 'Add it for me' };
+    if (s.done) return { text: 'The corner matches. Press Next.' };
+    if (Math.abs(n.p - s.ideal.p) >= 0.012) return {
+      text: 'Step 1 of 2: where it bends.\nDrag the WHITE dot sideways into the green ring.\nWhen it is close it snaps in.',
+      show: () => { s.touched = false; }, showLabel: 'Show me how', doLabel: 'Do this step', doit: () => { s.touched = true; const p0 = n.p; tween(0.7, e => { n.p = p0 + (s.ideal.p - p0) * e; }); },
+    };
     return {
-      text: 'A neuron has two controls. WHERE it bends: slide the white dot left or right. HOW STEEP it bends: pull the orange dot up or down. Each one has a green ring. Drag the dot into its ring and it is set perfectly.',
-      show: () => { s.touched = false; }, doit: () => { s.touched = true; const p0 = n.p; tween(0.7, e => { n.p = p0 + (s.ideal.p - p0) * e; }, () => { const v0 = n.v, v1 = s.amount(); tween(0.7, e => { n.v = v0 + (v1 - v0) * e; }); }); },
+      text: 'Step 2 of 2: how steep.\nDrag the ORANGE dot up or down into the green ring.\nWhen it is close it snaps in.',
+      show: () => { s.touched = false; }, showLabel: 'Show me how', doLabel: 'Do this step', doit: () => { s.touched = true; const v0 = n.v, v1 = s.amount(); tween(0.7, e => { n.v = v0 + (v1 - v0) * e; }); },
     };
   },
   many: () => {
-    const s = sc();
+    const s = sc(), v = s.verts(), nx = s.next(), ends = v.filter(q => q.ni < 0).every(q => q.ok);
+    const doOne = () => { const q = s.next(); if (!q) return s.add(); pushUndo(); const from = S.model.f(q.x); if (q.ni >= 0) S.sel = q.ni; tween(0.7, e => { const t = S.model.clone(); const { xs } = vertexXs(S.model); setVertices(S.model, xs.map(x => (Math.abs(x - q.x) < 1e-9 ? from + (q.ty - from) * e : S.model.f(x)))); }); };
+    if (!ends) return {
+      text: 'Step 1: the two ends.\nDrag each dark dot up or down into its green ring, so the curve starts and ends on the dotted line.',
+      show: () => { s.coachUntil = S.time + 5; }, showLabel: 'Show me how', doit: doOne, doLabel: 'Do this step',
+    };
+    if (!S.model.ns.length) return { text: 'Step 2: press + Neuron.\nEach neuron is one corner in the curve.', show: () => flash('addBtn'), showLabel: 'Point at it', doit: () => s.add(), doLabel: 'Add one for me' };
+    if (nx) return {
+      text: 'Drag the orange dot onto the dotted curve (the green ring).\nOnly that corner moves. Do this for every corner.\nTap Undo if you slip.',
+      show: () => { s.coachUntil = S.time + 5; }, showLabel: 'Show me how', doit: doOne, doLabel: 'Do this step',
+    };
     return {
-      text: 'Press + Neuron. It appears in a smart spot but with no bend yet. Drag its orange dot into the green ring: that is its best steepness, and dropping it there always helps. Tap any neuron to tune it too. Tune all sets every neuron at once. About five neurons reach 75%.',
-      show: () => { $('addBtn').classList.add('flash'); setTimeout(() => $('addBtn').classList.remove('flash'), 2600); }, showLabel: 'Point at the button', doit: () => s.fitAll(5),
+      text: 'All corners are on the curve. Press + Neuron to add another corner.\nMore corners make a closer copy. About 5 reach 85%.',
+      show: () => flash('addBtn'), showLabel: 'Point at it', doit: () => s.add(), doLabel: 'Add one for me',
     };
   },
   inside: () => ({
-    text: 'Each circle below is one neuron, drawn as the bend it makes. Tap a circle to switch that neuron off and watch the curve change. Press "Build it up" to see the neurons added one at a time.',
-    show: () => $('buildBtn').click(), showLabel: 'Build it up', doit: () => $('buildBtn').click(),
+    text: 'Each circle is one neuron, drawn as the bend it makes.\nTap a circle to switch that neuron off and see what changes.\nOr press Build it up to watch them join one by one.',
+    show: () => $('buildBtn').click(), showLabel: 'Build it up', doit: () => $('buildBtn').click(), doLabel: 'Build it up',
   }),
   learn: () => ({
-    text: 'So far you turned the knobs by hand. A computer does it by itself: it measures how far off the curve is, nudges every knob a tiny bit to shrink that gap, and repeats. Press Learn and watch the match climb.',
-    show: () => { if (!S.learning) $('learnBtn').click(); }, showLabel: 'Press Learn for me', doit: () => { if (!S.learning) $('learnBtn').click(); },
+    text: 'You moved the corners by hand. Now the computer does it alone.\nIt checks how far off the curve is, nudges every knob a tiny bit to shrink the gap, and repeats.\nPress Learn.',
+    show: () => flash('learnBtn'), showLabel: 'Point at it', doit: () => { if (!S.learning) $('learnBtn').click(); }, doLabel: 'Press Learn for me',
   }),
   sandbox: () => ({
-    text: 'Draw any shape on the chart with your finger or mouse. The neurons will learn to copy it. Then drag the Neurons slider: with only a few neurons the copy is rough, with many it is smooth.',
+    text: 'Draw any shape on the chart with a finger or the mouse. The neurons learn to copy it.\nThen drag the Neurons slider: few neurons make a rough copy, many make a smooth one.',
     show: () => { const pts = Array.from({ length: 48 }, (_, i) => { const x = -0.92 + (1.84 * i) / 47; return { x, y: 0.62 * Math.sin(6.2 * x + 0.5) * (1 - 0.35 * Math.abs(x)) }; }); S.userDrew = true; $('drawHint').style.display = 'none'; tween(1.4, e => { S.stroke = pts.slice(0, Math.max(2, Math.floor(e * pts.length))); }, () => lift()); },
-    showLabel: 'Draw one for me', doit: () => $('zigBtn').click(),
+    showLabel: 'Draw one for me', doit: () => $('zigBtn').click(), doLabel: 'Try the zigzag',
   }),
 };
 const hintBtn = $('hintBtn'), hintCard = $('hintCard');
@@ -420,7 +461,7 @@ const hintFor = () => { const s = sc(); return s && HINTS[s.name] ? HINTS[s.name
 function openHint() {
   const h = hintFor(); if (!h) return; $('hintText').textContent = h.text; live(h.text);
   $('hintShow').style.display = h.show ? 'inline-flex' : 'none'; $('hintShow').firstElementChild.textContent = h.showLabel || 'Show me';
-  $('hintDo').style.display = h.doit ? 'inline-flex' : 'none'; hintCard.hidden = false; hintBtn.setAttribute('aria-expanded', 'true'); hintBtn.classList.remove('nudge');
+  $('hintDo').style.display = h.doit ? 'inline-flex' : 'none'; $('hintDo').firstElementChild.textContent = h.doLabel || 'Do it for me'; hintCard.hidden = false; hintBtn.setAttribute('aria-expanded', 'true'); hintBtn.classList.remove('nudge');
 }
 function closeHint() { hintCard.hidden = true; hintBtn.setAttribute('aria-expanded', 'false'); }
 hintBtn.onclick = () => { sound.start(); sound.tap(); hintCard.hidden ? openHint() : closeHint(); };
@@ -435,14 +476,14 @@ addEventListener('keydown', () => { S.lastAct = performance.now(); }, true);
 let last = performance.now(), prevSel = -2;
 function frame(now) {
   requestAnimationFrame(frame); const dt = Math.min(0.05, (now - last) / 1000); last = now; const s = sc(); if (!s) return;
-  S.time += dt; stepTweens(dt);
+  S.time += dt; stepTweens(dt); $('undoBtn').disabled = !S.undo.length;
   if (S.i >= 0 && hintCard.hidden && performance.now() - S.lastAct > 18000 && $('nextBtn').style.display === 'none') hintBtn.classList.add('nudge');
   if (S.tween) { S.tween.t += dt / 0.7; const t = Math.min(1, S.tween.t), e = 1 - Math.pow(1 - t, 3); S.model.setLineEnds(S.tween.from[0] + (S.tween.to[0] - S.tween.from[0]) * e, S.tween.from[1] + (S.tween.to[1] - S.tween.from[1]) * e); if (t >= 1) { S.tween = null; if (s.reveal) s.reveal(); } }
   if (s.update && !S.drag) s.update(dt);                                   // captions never change under your finger: the chart would jump
   if (s.custom) { s.draw(); return; }
   const vm = viewModel(), m = match(vm, S.prob), good = m >= S.goal - 0.01 && S.goal <= 100;
   const gd = s.guide && !S.stroke ? s.guide() : null;
-  plot.draw({ prob: S.prob, model: vm, good, stroke: S.stroke, handles: !!(s.handles && (s.handles.line || s.handles.bend)), ...handleCfg(), time: S.time, pulse: S.pulse, guide: !!gd, labels: !!(gd && gd.labels), ring: gd && gd.ring, hring: gd && gd.hring, coach: gd && !S.drag ? gd.coach : null });
+  plot.draw({ prob: S.prob, model: vm, good, stroke: S.stroke, handles: !!(s.handles && (s.handles.line || s.handles.bend || s.handles.vertex)), ...handleCfg(), time: S.time, pulse: S.pulse, guide: !!gd, labels: !!(gd && gd.labels), ring: gd && gd.ring, hring: gd && gd.hring, rings: gd && gd.rings, focus: gd ? gd.focus : null, coach: gd && !S.drag ? gd.coach : null });
   if (s.cfg.net === 'bend') net.drawExplainer(); else if (s.cfg.net) net.draw(vm, S.sel, { glow: S.glow });
   const r = Math.round(m); if (r !== S.shownMatch) { S.shownMatch = r; $('matchNum').textContent = r; $('matchBar').style.width = r + '%'; }
   $('readout').classList.toggle('good', good); $('count').textContent = s.count ? s.count() : '';

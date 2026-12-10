@@ -2,6 +2,7 @@
 // plot.js - draws the chart: the curve to copy, your curve, and the handles you drag.
 // Data space: x from -1 to 1, y from -1.25 to 1.25.
 // ---------------------------------------------------------------------------
+import { vertexXs } from './model.js';
 const TAU = Math.PI * 2;
 export const COL = { ink: '#14202b', accent: '#e4572e', good: '#1f9e8f', band: '#ddd4c0', grid: '#e9e2d2', muted: '#5d6872' };
 export const YMAX = 1.25;
@@ -21,6 +22,9 @@ export class Plot {
   handles(model, o) {
     const hs = [];
     if (o.lineHandles) { const [yl, yr] = model.lineEnds(); hs.push({ kind: 'line', i: 0, x: -1, y: yl }, { kind: 'line', i: 1, x: 1, y: yr }); }
+    if (o.vertexHandles) {                                            // corners: every place where the curve bends, plus its two ends
+      const { order, xs } = vertexXs(model); hs.push({ kind: 'vertex', i: -1, x: -1, y: model.f(-1) }); order.forEach(i => hs.push({ kind: 'vertex', i, x: model.ns[i].p, y: model.f(model.ns[i].p) })); hs.push({ kind: 'vertex', i: -2, x: 1, y: model.f(1) });
+    }
     if (o.bendHandles) {
       model.ns.forEach((n, i) => { if (!n.off) hs.push({ kind: 'hinge', i, x: n.p, y: model.f(n.p) }); });
       const n = model.ns[o.sel];
@@ -75,7 +79,7 @@ export class Plot {
       g.setLineDash([5, 5]); g.beginPath(); g.arc(px, py, 19 * pulse, 0, TAU); g.fill(); g.stroke(); g.setLineDash([]);
       g.fillStyle = COL.good; g.beginPath(); g.arc(px, py, 3.5, 0, TAU); g.fill();
     };
-    if (s.hring) ring(s.hring); if (s.ring) ring(s.ring);
+    if (s.hring) ring(s.hring); if (s.ring) ring(s.ring); if (s.rings) for (const r of s.rings) ring(r);
     const c = s.coach; if (c) {                                             // finger: slides from a handle to its ring, again and again
       const k = (t * 0.55) % 1, e = k < 0.15 ? 0 : k > 0.8 ? 1 : (k - 0.15) / 0.65, ee = e * e * (3 - 2 * e);
       const fx = this.X(c.from.x + (c.to.x - c.from.x) * ee), fy = this.Y(c.from.y + (c.to.y - c.from.y) * ee);
@@ -123,7 +127,12 @@ export class Plot {
     const { g } = this, hs = this.handles(s.model, s), t = s.time || 0;
     for (const h of hs) {
       const px = this.X(h.x), py = this.Y(h.y);
-      if (h.kind === 'tip') {                                         // the arm you pull to change how much it bends
+      if (h.kind === 'vertex') {                                      // a corner: drag it up or down onto the curve
+        const on = h.i === s.focus, r = on ? 15 : 12;
+        g.fillStyle = h.i < 0 ? COL.ink : COL.accent; g.strokeStyle = '#fff'; g.lineWidth = 3; g.beginPath(); g.arc(px, py, r, 0, TAU); g.fill(); g.stroke();
+        if (s.labels && on) this._pill(px, py - 32, 'drag');
+        g.strokeStyle = '#fff'; g.lineWidth = 2; g.lineCap = 'round'; g.beginPath(); g.moveTo(px, py - 5); g.lineTo(px, py + 5); g.moveTo(px - 3, py - 2.5); g.lineTo(px, py - 5.5); g.lineTo(px + 3, py - 2.5); g.moveTo(px - 3, py + 2.5); g.lineTo(px, py + 5.5); g.lineTo(px + 3, py + 2.5); g.stroke();
+      } else if (h.kind === 'tip') {                                         // the arm you pull to change how much it bends
         const hn = s.model.ns[h.i], hx = this.X(hn.p), hy = this.Y(s.model.f(hn.p));
         g.setLineDash([3, 5]); g.strokeStyle = COL.ink; g.lineWidth = 1.5; g.beginPath(); g.moveTo(hx, hy); g.lineTo(px, py); g.stroke(); g.setLineDash([]);
         g.fillStyle = COL.accent; g.strokeStyle = '#fff'; g.lineWidth = 3; g.beginPath(); g.arc(px, py, 15, 0, TAU); g.fill(); g.stroke();

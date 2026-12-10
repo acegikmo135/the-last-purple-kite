@@ -1,6 +1,6 @@
 // Run: node test/model.test.mjs   (plain asserts, no framework)
 import assert from 'node:assert/strict';
-import { Model, makeProblem, TARGETS, match, bestLine, suggestBend, Trainer, strokeToProblem, linspace, lsAmounts, condAmount, bestHinge, planNeurons } from '../src/model.js';
+import { Model, makeProblem, TARGETS, match, bestLine, suggestBend, Trainer, strokeToProblem, linspace, lsAmounts, condAmount, bestHinge, planNeurons, targetAt, vertexXs, setVertices, planKnots } from '../src/model.js';
 
 let n = 0; const test = (name, fn) => { fn(); n++; console.log('  ok -', name); };
 const lineOnly = prob => { const m = new Model(); Object.assign(m, bestLine(prob)); return m; };
@@ -93,6 +93,27 @@ test('placing neurons for the player: every extra neuron helps, 5 reach 75%', ()
 test('a neuron dragged to its own ring (others fixed) never makes the match worse', () => {
   const prob = makeProblem(TARGETS.bumpy), m = lineOnly(prob);
   for (const q of planNeurons(prob, m, 6)) { m.add(q.p, 0, q.s); for (let r = 0; r < 3; r++) for (let i = 0; i < m.ns.length; i++) { const before = match(m, prob); m.ns[i].v = condAmount(m, prob, i); assert.ok(match(m, prob) >= before - 1e-9, 'a ring drop must help'); } }
+});
+
+test('corners: dragging one corner moves only that corner', () => {
+  const prob = makeProblem(TARGETS.bumpy), m = lineOnly(prob);
+  for (const q of planKnots(prob, 6)) m.add(q.p, 0, q.s);
+  const { xs } = vertexXs(m), y0 = xs.map(x => m.f(x)), flat = m.clone();
+  for (let j = 0; j < xs.length; j++) {
+    const t = m.clone(), ys = y0.slice(); ys[j] += 0.37; assert.ok(setVertices(t, ys), 'solvable');
+    xs.forEach((x, k) => assert.ok(Math.abs(t.f(x) - ys[k]) < 1e-7, `corner ${j}: height at ${x} should be ${ys[k]}`));
+  }
+  assert.equal(match(flat, prob), match(m, prob), 'adding corners with no bend changes nothing');
+});
+
+test('corners: planned corners on the curve help with every one, and stay apart', () => {
+  const prob = makeProblem(TARGETS.bumpy), m = lineOnly(prob), plan = planKnots(prob, 7), path = [];
+  const put = () => { const { xs } = vertexXs(m); setVertices(m, xs.map(x => targetAt(prob, x))); path.push(match(m, prob)); };
+  put(); for (const q of plan) { m.add(q.p, 0, q.s); put(); }
+  console.log('     corners on the curve, 0..7:', path.map(Math.round).join(' '));
+  for (let i = 1; i < path.length; i++) assert.ok(path[i] >= path[i - 1] - 1e-6, 'never worse');
+  assert.ok(path[5] >= 85, '5 corners reach 85%'); assert.ok(path[7] >= 90);
+  const ps = plan.map(q => q.p).sort((a, b) => a - b); for (let i = 1; i < ps.length; i++) assert.ok(ps[i] - ps[i - 1] >= 0.19, 'corners are far enough apart to grab');
 });
 
 console.log(n + ' tests passed');

@@ -18,13 +18,13 @@ Tests:
 1. **A line** - drag a line onto a wave. Even the best line only scores about 60%.
 2. **A neuron** - build one, one operation at a time: multiply by a weight, add a bias, cut off the negatives. Its picture is a bend.
 3. **One neuron** - copy a dotted corner. Two guide rings show where to drag the white dot (slide) and the orange dot (pull); they snap when close.
-4. **Many neurons** - press + Neuron, then drag its orange dot into the green ring (the best steepness for that neuron; dropping it there can never lower the match). Tap any neuron to tune it. Dragging each one by hand only gets part of the way, because neurons overlap and each change shifts the others, so **Tune all** solves every neuron at once with a least-squares calculation (not learning). About five neurons reach 75%.
+4. **Many neurons** - every neuron is one corner of the curve. Drag the two ends, then press + Neuron and drag each new corner onto the dotted curve (green rings). Dragging a corner moves only that corner: the game solves the line and the amounts behind the scenes (a small linear system, `setVertices` in `model.js`). About five corners reach 85%. **Tune all** puts every corner on the curve at once.
 5. **Inside** - the same picture is a neural network: x goes into every neuron, y is the sum of the bends plus the line. Tap a neuron to switch it off.
 6. **Learning** - press Learn and watch the computer nudge every knob (Adam on mean squared error).
 7. **Sandbox** - draw any curve, change the number of neurons, save a picture.
 
-## Hint button
-Every step has a Hint button (top left). It opens a short explanation with **Show me** (points at the thing to do) and **Do it for me** (does the step). It also gently pulses after 18 s without any input.
+## Hint button and Undo
+Every step has a Hint button (top left). Its text depends on what you have done so far, with **Show me** (a moving finger or a pointer) and a button that does just the next step. Steps 1, 3 and 4 also have **Undo** for every drag, add and tune. It also gently pulses after 18 s without any input.
 
 ## The idea in one line
 `y = line(x) + bend1(x) + bend2(x) + ...`, where `bend(x) = v * neuron(x)` and `neuron(x) = max(0, w * x + b)`.
@@ -43,7 +43,7 @@ Mute is remembered. Reduced-motion is respected.
 
 ## Honest limits
 - It teaches one thing (1-D function fitting with ReLU bends). Real networks work in many dimensions; that is said, not shown.
-- Step 4 uses a calculation to tune the neurons; only step 6 is real learning by nudging. Hand-tuning many neurons gets stuck because the neurons overlap, which is why Tune all exists.
+- In step 4 you place corners and the game works out the amounts; only step 6 is real learning by nudging.
 - The sounds are checked numerically (level, length, silence while dragging) but nobody has listened to them yet, and touch feel was not tested by a human; frame rate was measured only in headless Chromium.
 - Match score = 100 x (1 - rmse / sd(target)). It is a teaching number, not a benchmark.
 
