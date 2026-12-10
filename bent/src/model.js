@@ -111,13 +111,21 @@ export function bestHinge(model, prob, i) {
 }
 
 // which places should the neurons go, one after another? Each pick is the spot that helps the joint fit most.
-export function planNeurons(prob, line, N) {
+// the best amount for ONE neuron while every other neuron stays as it is (so moving it there can never make the match worse)
+export function condAmount(model, prob, i) {
+  const n = model.ns[i]; let a = 0, b = 0;
+  prob.xs.forEach((x, k) => { const c = Math.max(0, n.s * (x - n.p)); a += (prob.ts[k] - model.f(x) + n.v * c) * c; b += c * c; });
+  return b > 0 ? clamp(a / b, -9, 9) : n.v;
+}
+// ridge keeps the amounts modest, so every tip stays on the chart; tips are kept inside +-1.05
+export function planNeurons(prob, line, N, ridge = 3e-4) {
   const m = new Model(); m.m = line.m; m.b = line.b; const plan = [];
   for (let k = 0; k < N; k++) {
     let best = null;
     for (let pi = -9; pi <= 9; pi++) for (const s of [1, -1]) {
-      const t = m.clone(); t.add(pi / 10, 0, s); const w = lsAmounts(t, prob); t.ns.forEach((q, i) => { q.v = w[i]; }); const sc = match(t, prob);
-      if (!best || sc > best.sc) best = { sc, p: pi / 10, s, w };
+      const t = m.clone(); t.add(pi / 10, 0, s); const w = lsAmounts(t, prob, ridge); t.ns.forEach((q, i) => { q.v = w[i]; }); const sc = match(t, prob);
+      const onChart = t.ns.every(q => Math.abs(t.f(q.p + q.s * Math.min(0.4, Math.max(0.12, q.s > 0 ? 1 - q.p : q.p + 1)))) <= 1.05);
+      if (onChart && (!best || sc > best.sc)) best = { sc, p: pi / 10, s, w };
     }
     m.add(best.p, 0, best.s); m.ns.forEach((q, i) => { q.v = best.w[i]; }); plan.push({ p: best.p, s: best.s });
   }

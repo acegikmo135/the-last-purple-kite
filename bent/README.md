@@ -10,7 +10,7 @@ No build step. Serve the folder (ES modules do not load from `file://`):
 
 Tests:
 
-    node test/model.test.mjs                       # maths: 13 checks
+    node test/model.test.mjs                       # maths: 14 checks
     node test/sound.test.mjs http://localhost:8124 # renders every sound offline: audible, quiet, short
     node test/play.mjs http://localhost:8124 shots # Playwright playthrough at 4 screen sizes (needs `playwright`)
 
@@ -18,7 +18,7 @@ Tests:
 1. **A line** - drag a line onto a wave. Even the best line only scores about 60%.
 2. **A neuron** - build one, one operation at a time: multiply by a weight, add a bias, cut off the negatives. Its picture is a bend.
 3. **One neuron** - copy a dotted corner. Two guide rings show where to drag the white dot (slide) and the orange dot (pull); they snap when close.
-4. **Many neurons** - press + Neuron. Each new neuron is placed in a good spot and its amounts are re-solved by a least-squares calculation (not by learning), so about five neurons reach 75%. You can still drag any orange dot into its ring.
+4. **Many neurons** - press + Neuron, then drag its orange dot into the green ring (the best steepness for that neuron; dropping it there can never lower the match). Tap any neuron to tune it. Dragging each one by hand only gets part of the way, because neurons overlap and each change shifts the others, so **Tune all** solves every neuron at once with a least-squares calculation (not learning). About five neurons reach 75%.
 5. **Inside** - the same picture is a neural network: x goes into every neuron, y is the sum of the bends plus the line. Tap a neuron to switch it off.
 6. **Learning** - press Learn and watch the computer nudge every knob (Adam on mean squared error).
 7. **Sandbox** - draw any curve, change the number of neurons, save a picture.
@@ -43,7 +43,7 @@ Mute is remembered. Reduced-motion is respected.
 
 ## Honest limits
 - It teaches one thing (1-D function fitting with ReLU bends). Real networks work in many dimensions; that is said, not shown.
-- Step 4 uses a calculation to tune the neurons; only step 6 is real learning by nudging. Tuning many neurons by hand was tried in simulation and was not a fair task.
+- Step 4 uses a calculation to tune the neurons; only step 6 is real learning by nudging. Hand-tuning many neurons gets stuck because the neurons overlap, which is why Tune all exists.
 - The sounds are checked numerically (level, length, silence while dragging) but nobody has listened to them yet, and touch feel was not tested by a human; frame rate was measured only in headless Chromium.
 - Match score = 100 x (1 - rmse / sd(target)). It is a teaching number, not a benchmark.
 

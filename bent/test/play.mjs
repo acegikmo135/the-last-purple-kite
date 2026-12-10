@@ -42,13 +42,26 @@ for (const [name, w, h, touch] of sizes) {
   await dragData(tip, g.ring); await wait(300);
   assert.ok(await score() > 97, 'dragging both dots into their rings should copy the corner exactly (got ' + await score() + ')');
   assert.ok(await visible('#nextBtn'), 'Next should appear'); await shot('2c-corner'); await next();
-  // 4. many neurons: each press adds one AND tunes everything (animated); five reach 75%. Then tune one by hand into its ring.
-  assert.equal(await sceneNow(), 3); b = await box(); let last = await score();
-  for (let k = 0; k < 5; k++) { await p.click('#addBtn', { force: true }); await wait(1100); const sc2 = await score(); assert.ok(sc2 >= last - 0.5, `every neuron should help (${last} -> ${sc2})`); last = sc2; }
-  assert.ok(last >= 75, 'five neurons should reach 75% (got ' + last + ')'); assert.ok(await visible('#nextBtn'), 'Next should appear'); await shot('3-many');
-  { const t2 = (await handles()).find(h => h.kind === 'tip'), gg = await guide(); assert.ok(gg.ring && gg.ring.snap, 'after auto-tuning the ring is already satisfied');
-    await dragData(t2, { x: t2.x, y: t2.y - 0.3 }); await wait(200); const worse = await score(); assert.ok(worse < last - 1, 'pulling it away should hurt'); const g2 = await guide(); const t3 = (await handles()).find(h => h.kind === 'tip');
-    await dragData(t3, g2.ring); await wait(300); assert.ok(await score() > last - 0.5, 'pulling it back into the ring should restore the match'); }
+  // 4. many neurons: press +Neuron, then REALLY drag orange dots into their rings. A drop in a ring can never lower the match. "Tune all" finishes the job.
+  assert.equal(await sceneNow(), 3); b = await box(); let last = await score(), drags = 0, adds = 0;
+  assert.equal(await p.evaluate(() => window.__bent.S.model.ns.length), 0);
+  while (adds < 6) {
+    await p.click('#addBtn', { force: true }); adds++; await wait(200);
+    const nBefore = await score(); assert.ok(Math.abs(nBefore - last) < 0.6, `a new neuron starts with no bend, so the match should not change (${last} -> ${nBefore})`); last = nBefore;
+    for (let t = 0; t < 4; t++) {
+      const gg = await guide(); if (!gg.ring || gg.ring.snap) break;
+      const sel = await p.evaluate(() => window.__bent.S.sel), tp = (await handles()).find(h => h.kind === 'tip' && h.i === sel); assert.ok(tp, 'the selected neuron has an orange dot');
+      assert.ok(Math.abs(gg.ring.y) < 1.2, 'the ring must be on the chart (y=' + gg.ring.y + ')');
+      await dragData(tp, gg.ring); drags++; await wait(150); const now = await score(); assert.ok(now >= last - 0.6, `dropping a dot in its ring must not hurt (${last} -> ${now})`); last = now;
+    }
+  }
+  const byHand = last; await p.click('#tuneBtn', { force: true }); await wait(1300); last = await score();
+  console.log('  many: ' + adds + ' neurons, ' + drags + ' real drags -> ' + Math.round(byHand) + '%, then Tune all -> ' + Math.round(last) + '%');
+  assert.ok(last >= 83, 'six neurons plus Tune all should reach 83% (got ' + last + ')'); assert.ok(last > byHand + 1, 'Tune all should beat dragging each neuron once');
+  await wait(400); assert.ok(await visible('#nextBtn'), 'Next should appear'); await shot('3-many');
+  { const t2 = (await handles()).find(h => h.kind === 'tip'); await dragData(t2, { x: t2.x, y: t2.y - 0.3 }); await wait(200); const worse = await score(); assert.ok(worse < last - 1, 'pulling it away should hurt'); }
+  // "Do it for me" tunes everything
+  await p.click('#hintBtn', { force: true }); await wait(250); await p.click('#hintDo', { force: true }); await wait(1800); assert.ok(await score() >= last - 0.5, '"Do it for me" should restore at least the same match');
   // the Hint button: opens a card with text, and "Do it for me" really does it
   await p.click('#hintBtn', { force: true }); await wait(250); assert.ok(await visible('#hintCard'), 'the hint card should open'); assert.ok((await p.$eval('#hintText', e => e.textContent)).length > 40); await shot('3h-hint');
   await p.click('#hintClose', { force: true }); await wait(150); assert.ok(!(await visible('#hintCard')), 'the hint card should close'); await next();
