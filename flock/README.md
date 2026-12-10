@@ -34,7 +34,7 @@ Dev shortcut: `?skip&scene=3` jumps straight into a scene (0-6) without the star
 | `tools/make-sounds.mjs` | Renders `sounds/*.wav` from plain maths. Self-made: no samples, no AI audio. |
 | `test/sim.test.mjs` | Unit tests for the rules. `node test/sim.test.mjs` |
 | `test/play.mjs` | Plays the whole game at four screen sizes with Playwright. |
-| `vendor/` | GSAP 3.15.1 and Howler.js 2.2.4 (pinned, so it works offline). |
+| `vendor/` | GSAP 3.15.1, Howler.js 2.2.4 and the Bricolage Grotesque font (SIL OFL, see `vendor/fonts/OFL.txt`). Pinned, so it works offline. |
 
 ## The six scenes
 1. **Touch the sea**: fish drift randomly; touching scares them (the hook).
@@ -51,3 +51,10 @@ reflowing layout (phones: bottom sheet; wide landscape: side panel). Keyboard: T
 
 ## Credits
 Everything (art, sounds, code) is made for this project. Libraries: GSAP (gsap.com, standard free licence), Howler.js (MIT).
+
+## Look and feel
+- One dark sea, one typeface (Bricolage Grotesque), no outlines or glossy buttons. Buttons carry words, not only icons.
+- Each rule has its own colour and keeps it everywhere: violet = don't crash, amber = same way, aqua = stay close.
+  The switch, the diagram around the selected fish, and the sandbox slider all match.
+- Red is used for one thing only: the shark (and the ring that shows how far its scare reaches).
+- Fish are light on a dark sea so they are easy to see. The rare bigger fish are orange.

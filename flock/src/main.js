@@ -103,11 +103,12 @@ async function saveImage() {
   const sh = H - 220, sw = canvas.width, shh = canvas.height, k = Math.max(W / sw, sh / shh);
   g.save(); g.beginPath(); g.rect(0, 0, W, sh); g.clip();
   g.drawImage(canvas, (W - sw * k) / 2, (sh - shh * k) / 2, sw * k, shh * k); g.restore();
-  const bar = g.createLinearGradient(0, sh, 0, H); bar.addColorStop(0, '#0d4d8a'); bar.addColorStop(1, '#082f57'); g.fillStyle = bar; g.fillRect(0, sh, W, 220);
-  g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#fff'; g.font = '800 78px ui-rounded, "Trebuchet MS", system-ui, sans-serif'; g.fillText('My flock', W / 2, sh + 78);
-  g.fillStyle = '#ffe27a'; g.font = '800 40px ui-rounded, "Trebuchet MS", system-ui, sans-serif';
-  g.fillText(flock.n + ' fish  ·  3 simple rules  ·  0 leaders', W / 2, sh + 150);
-  g.fillStyle = 'rgba(255,255,255,.6)'; g.font = '800 28px ui-rounded, "Trebuchet MS", system-ui, sans-serif'; g.fillText('Three Rules Make a Flock', W / 2, sh + 196);
+  g.fillStyle = '#061622'; g.fillRect(0, sh, W, 220);
+  const F = '"Bricolage Grotesque", system-ui, sans-serif';
+  g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#eef5f8'; g.font = '700 76px ' + F; g.fillText('My flock', W / 2, sh + 76);
+  g.fillStyle = '#5fe0cc'; g.font = '600 38px ' + F;
+  g.fillText(flock.n + ' fish \u00b7 3 simple rules \u00b7 0 leaders', W / 2, sh + 146);
+  g.fillStyle = 'rgba(238,245,248,.55)'; g.font = '500 28px ' + F; g.fillText('Three Rules Make a Flock', W / 2, sh + 190);
   const blob = await new Promise(res => c.toBlob(res, 'image/png'));
   const file = new File([blob], 'my-flock.png', { type: 'image/png' });
   audio.play('sparkle'); ui.live('Picture saved');
@@ -153,6 +154,7 @@ ui.buildDots(scenes.length); ui.setMuteIcon(audio.muted);
 initUI({
   next: () => go(Math.min(cur + 1, scenes.length - 1)),
   again: () => { ui.showEnd(false); go(0); },
+  sandbox: () => { ui.showEnd(false); go(5); },
   mute: () => ui.setMuteIcon(audio.toggleMute()),
   start: () => { audio.start(); ui.hideStart(); go(0); },
 });

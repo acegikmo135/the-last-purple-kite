@@ -27,10 +27,10 @@ export function makeScenes(app) {
     enter() {
       fresh(); gsap.killTweensOf(flock.p); flock.p.cruise = DEF_CRUISE; flock.setCount(app.defaultCount); flock.spreadOut();
       app.setRules(all(0), 0); app.setSharkScale(1); this.touches = 0; this.t = 0;
-      ui.caption('Touch the sea!');
+      ui.caption('Touch the water');
     },
     touch() {
-      if (++this.touches === 3) { ui.caption('Ooh, they run!'); audio.play('ding'); ui.showNext(true); }
+      if (++this.touches === 3) { ui.caption('They run from you'); audio.play('ding'); ui.showNext(true); }
     },
     update(dt) { this.t += dt; if (this.t > 12 && !ui.nextVisible()) ui.showNext(true); },
   };
@@ -45,10 +45,10 @@ export function makeScenes(app) {
       ruleSwitch(1, "Don't crash", 'sep', on => { this.on = on; if (on) this.onTime = 0; });
       ui.showGather(true, squeeze);
       this.on = false; this.onTime = 0; this.done = false;
-      ui.caption('Flip the switch!');
+      ui.caption('Flip the switch');
     },
     update(dt) {
-      if (this.on) { this.onTime += dt; if (this.onTime > 3 && !this.done) { this.done = true; ui.caption('No crashes!'); audio.play('ding'); ui.showNext(true); } }
+      if (this.on) { this.onTime += dt; if (this.onTime > 3 && !this.done) { this.done = true; ui.caption('No more crashes'); audio.play('ding'); ui.showNext(true); } }
     },
   };
 
@@ -60,12 +60,12 @@ export function makeScenes(app) {
       app.setSel(app.centerFish()); app.setOverlay('ali'); ui.showMeter(true);
       ruleSwitch(2, 'Same way', 'ali', on => { this.on = on; this.good = 0; if (on) this.onTime = 0; });
       this.on = false; this.good = 0; this.onTime = 0; this.done = false;
-      ui.caption('Flip the switch!');
+      ui.caption('Flip the switch');
     },
     update(dt) {
       if (!this.on || this.done) return;
       this.onTime += dt; this.good = app.sum.polarization > 0.6 ? this.good + dt : 0;
-      if (this.good > 1.5 || this.onTime > 9) { this.done = true; ui.caption('Streams!'); audio.play('ding'); ui.showNext(true); }
+      if (this.good > 1.5 || this.onTime > 9) { this.done = true; ui.caption('Now they stream'); audio.play('ding'); ui.showNext(true); }
     },
   };
 
@@ -74,16 +74,16 @@ export function makeScenes(app) {
     selectable: true,
     enter() {
       fresh(); app.setRules({ sep: 1, ali: 1, coh: 0 }, 0.4); if (!app.sum.polarization || app.sum.polarization < 0.3) { gsap.killTweensOf(flock.p); flock.p.cruise = 55; flock.spreadOut(); }
-      app.setSel(app.centerFish()); app.setOverlay('coh'); ui.showMeter(true);
+      app.setSel(app.centerFish()); app.setOverlay('coh');
       ruleSwitch(3, 'Stay close', 'coh', on => { this.on = on; this.timer = 0; });
       this.on = false; this.timer = 0; this.banged = false; this.after = 0;
-      ui.caption('Flip the switch!');
+      ui.caption('Flip the switch');
     },
     update(dt) {
       if (this.on && !this.banged) {
         this.timer += dt;
         if (this.timer > 1.6) {                                 // THE moment: it's a flock!
-          this.banged = true; ui.bang('Flock!', app.reduce); ui.caption('No leader!');
+          this.banged = true; ui.bang('Flock!', app.reduce); ui.caption('And nobody is leading');
           audio.play('flourish', { vary: false }); audio.duck(2.5); app.zoomPulse();
           const c = app.toScreen(app.sum.cx, app.sum.cy); r.sparkle(c.x, c.y, 40, Math.min(app.W, app.H) * 0.25);
         }
@@ -97,8 +97,8 @@ export function makeScenes(app) {
     selectable: false,
     enter() {
       fresh(); gsap.killTweensOf(flock.p); flock.p.cruise = DEF_CRUISE; app.setRules(all(1), 0.6);
-      ui.showBadge('Leaders: 0'); this.t = 0; this.cleared = 0; this.holdTime = 0;
-      this.layout(); ui.ringDots(0, this.rings.length); ui.caption('Herd them through the rings!');
+      ui.showBadge('Leaders', '0'); this.t = 0; this.cleared = 0; this.holdTime = 0;
+      this.layout(); ui.ringDots(0, this.rings.length); ui.caption('Herd them through the rings');
     },
     layout() {
       const spots = [[0.25, 0.3], [0.75, 0.5], [0.4, 0.78]];
@@ -118,7 +118,7 @@ export function makeScenes(app) {
           ring.done = true; this.cleared++; this.sync(); ui.ringDots(this.cleared, this.rings.length);
           const p = app.toScreen(ring.x, ring.y); r.sparkle(p.x, p.y, 30, ring.r * app.scale); audio.play('ding'); ui.live('Ring ' + this.cleared + ' cleared');
           if (this.cleared === this.rings.length) {
-            ui.caption('Nobody led them!'); audio.play('win', { vary: false }); audio.duck(3); app.zoomPulse(); ui.showNext(true);
+            ui.caption('Nobody led them'); audio.play('win', { vary: false }); audio.duck(3); app.zoomPulse(); ui.showNext(true);
             app.sparkleBurst(5);
           }
         }
@@ -148,7 +148,11 @@ export function makeScenes(app) {
         onPalette: () => { r.palette = (r.palette + 1) % app.palettes; audio.play('sparkle'); app.sparkleBurst(1); },
         onSave: () => app.saveImage(),
       });
-      ui.showNext(true, 'check'); ui.caption('Make your flock!');
+      ui.showNext(true, 'check'); ui.caption('Make your own flock');
+      const side = matchMedia('(min-width: 760px) and (orientation: landscape)').matches;   // side panel on the right, else a sheet at the bottom
+      app.sum = Object.assign({}, app.sum); const f = flock;
+      const dx = side ? f.ww * 0.36 - app.sum.cx : 0, dy = side ? 0 : f.wh * 0.3 - app.sum.cy;
+      for (let i = 0; i < f.n; i++) { f.x[i] = Math.max(20, Math.min(f.ww - 20, f.x[i] + dx)); f.y[i] = Math.max(20, Math.min(f.wh - 20, f.y[i] + dy)); }
     },
     exit() { ui.showPanel(null); },
   };

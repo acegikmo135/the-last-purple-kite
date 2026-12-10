@@ -37,7 +37,7 @@ for (const [name, w, h, touch] of sizes) {
   await p.evaluate(() => window.__flock.go(5)); await p.waitForTimeout(1600);
   // 6 sandbox
   await shot('6a-sandbox');
-  const presets = await p.$$('#panel .row:first-of-type .rbtn');
+  const presets = await p.$$('#panel .row:first-of-type .chip');
   if (presets[2]) { await presets[2].click({ force: true }); await p.waitForTimeout(3500); await shot('6b-streams'); }
   if (presets[0]) { await presets[0].click({ force: true }); await p.waitForTimeout(3500); await shot('6c-ball'); }
   await p.click('#nextBtn', { force: true }); await p.waitForTimeout(1400); await shot('7-end');
