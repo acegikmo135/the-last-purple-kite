@@ -11,7 +11,7 @@ No build step. Serve the folder (ES modules do not load from `file://`):
 Tests:
 
     node test/model.test.mjs                       # maths: 10 checks
-    node test/sound.test.mjs http://localhost:8124 # renders every sound offline: audible, not clipping, right pitch
+    node test/sound.test.mjs http://localhost:8124 # renders every sound offline: audible, quiet, short
     node test/play.mjs http://localhost:8124 shots # Playwright playthrough at 4 screen sizes (needs `playwright`)
 
 ## The seven steps
@@ -32,7 +32,7 @@ That is one ReLU neuron: multiply, add, cut off the negatives. A 1-N-1 ReLU netw
 - `src/model.js` - the maths (model, scoring, training). No DOM, unit tested.
 - `src/plot.js`, `src/net.js` - the curve view and the network diagram (canvas 2D).
 - `src/main.js` - scenes and input.
-- `src/sound.js` - synthesised WebAudio, no audio files: plucked string (Karplus-Strong), marimba-like mallet, wooden tick, a bowed tone that follows your finger, a small room reverb.
+- `src/sound.js` - a few calm, very short, dry interface sounds (soft click, small pop, low thup, quiet swish) made with WebAudio. No music, no audio files. Silent while dragging and while learning.
 
 ## Input and accessibility
 Pointer events (mouse, touch, pen). Keyboard fallback: click the plot, `[` / `]` pick a handle, arrow keys move it.
