@@ -10,7 +10,7 @@ No build step. Serve the folder (ES modules do not load from `file://`):
 Tests:
 
     node test/lib.test.mjs                          # maths: bits, colour, compression, video
-    node test/play.mjs http://localhost:8125 shots  # Playwright playthrough at 4 screen sizes (needs `playwright`)
+    node test/play.mjs http://localhost:8125 shots  # Playwright playthrough at 4 screen sizes (needs `playwright`; ONLY=phone-s,desktop picks sizes)
 
 ## The seven steps
 1. **A switch** - eight switches make a byte. Make 5, 37, then 255. A grey square shows the number as brightness.

@@ -187,7 +187,7 @@ const scenes = [
         <label class="ctl"><span class="lab">Frame <b id="fv">1</b></span><input id="fr" type="range" min="0" max="${FRAMES - 1}" value="0" aria-label="Frame number"></label>
         <label class="ctl"><span class="lab">Speed <b id="sv">6</b> per second</span><input id="fps" type="range" min="1" max="30" value="6" aria-label="Frames per second"></label>
         <p class="stat" id="st"></p>`;
-      $('cv').style.setProperty('--rsv', '218px'); $('fr').addEventListener('input', () => { S.lastAct = performance.now(); this.playing = false; this.f = +$('fr').value; this.setPlayLabel(); this.draw(); }); $('fps').addEventListener('input', () => { S.lastAct = performance.now(); this.draw(); });
+      $('cv').style.setProperty('--rsv', '250px'); $('fr').addEventListener('input', () => { S.lastAct = performance.now(); this.playing = false; this.f = +$('fr').value; this.setPlayLabel(); this.draw(); }); $('fps').addEventListener('input', () => { S.lastAct = performance.now(); this.draw(); });
       caption('A video is a flipbook', 'Many pictures, shown one after another. Each one is a frame.'); this.setPlayLabel(); this.draw();
     },
     fps() { return +$('fps').value; },
@@ -198,7 +198,7 @@ const scenes = [
       if (this.diff) for (let i = 0; i < cur.length; i += 4) if (cur[i] === prev[i] && cur[i + 1] === prev[i + 1] && cur[i + 2] === prev[i + 2]) { out[i] = 238; out[i + 1] = 232; out[i + 2] = 218; }
       putPixels($('cv'), out, n); $('fr').value = f; paintRange($('fr')); paintRange($('fps')); $('fv').textContent = f + 1; $('sv').textContent = this.fps();
       const per = n * n * 3;
-      $('st').innerHTML = `One frame: ${n} × ${n} × 3 = <b>${commas(per)}</b> numbers. At ${this.fps()} a second that is <b>${fmtBytes(per * this.fps())}</b> every second.<br>HD at 60 a second: <b>${fmtBytes(1920 * 1080 * 3 * 60)}</b> every second.` + (this.diff ? `<br>Changed since the last frame: <b>${changed}</b> of ${commas(n * n)} pixels` : '');
+      $('st').innerHTML = `${n} × ${n} × 3 = <b>${commas(per)}</b> numbers in one frame<br>At ${this.fps()} a second: <b>${fmtBytes(per * this.fps())}</b> every second<br>HD at 60 a second: <b>${fmtBytes(1920 * 1080 * 3 * 60)}</b> every second` + (this.diff ? `<br>Changed since the last frame: <b>${changed}</b> of ${commas(n * n)}` : '');
       if (this.diff && !this.done) { this.seen.add(f); if (this.seen.size >= 4) { this.done = true; caption('Store only what changed', 'Most pixels repeat. Video files skip them. That is how an hour of film fits on a phone.'); showNext(); } }
     },
     toggleChange() { this.diff = !this.diff; $('changeBtn').setAttribute('aria-pressed', this.diff); this.seen.clear(); if (this.diff) caption('Only the coloured pixels changed', 'Watch the frames. Everything pale is the same as before.'); this.draw(); },

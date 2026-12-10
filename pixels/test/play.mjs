@@ -4,7 +4,8 @@ import { createRequire } from 'node:module';
 const { chromium } = createRequire(import.meta.url)('playwright');
 import fs from 'node:fs'; import assert from 'node:assert/strict';
 const base = process.argv[2] || 'http://localhost:8125', out = process.argv[3] || './shots'; fs.mkdirSync(out, { recursive: true });
-const sizes = [['phone-s', 360, 640, true], ['phone', 390, 844, true], ['tablet', 768, 1024, true], ['desktop', 1280, 720, false]];
+const ALL = [['phone-s', 360, 640, true], ['phone', 390, 844, true], ['tablet', 768, 1024, true], ['desktop', 1280, 720, false]];
+const sizes = process.env.ONLY ? ALL.filter(s => process.env.ONLY.split(',').includes(s[0])) : ALL;
 const browser = await chromium.launch(); let failures = 0;
 for (const [name, w, h, touch] of sizes) {
   const ctx = await browser.newContext({ viewport: { width: w, height: h }, hasTouch: touch, isMobile: touch, deviceScaleFactor: 2 });
