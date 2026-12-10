@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#f4efe6">
+<meta name="description" content="Every photo and video on your screen is only numbers. Flip switches, mix colours, paint pixels and squash a picture to see how.">
+<title>Pictures Are Just Numbers</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2314202b'/%3E%3Crect x='7' y='7' width='8' height='8' fill='%23ff7a54'/%3E%3Crect x='17' y='7' width='8' height='8' fill='%23f4efe6'/%3E%3Crect x='7' y='17' width='8' height='8' fill='%23f4efe6'/%3E%3Crect x='17' y='17' width='8' height='8' fill='%23ff7a54'/%3E%3C/svg%3E">
+<link rel="preload" href="vendor/fonts/bricolage.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <div id="top">
+    <button id="hintBtn" class="btn ghost" aria-expanded="false" aria-controls="hintCard"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></svg><span>Hint</span></button>
+    <div id="dots" aria-hidden="true"></div>
+    <button id="muteBtn" class="btn icon ghost" aria-label="Sound on or off"></button>
+  </div>
+
+  <div id="head">
+    <h1 id="caption"></h1>
+    <p id="hint"></p>
+  </div>
+
+  <main id="stage"><div id="box"></div></main>
+
+  <div id="bottom">
+    <div id="tools">
+      <button id="undoBtn" class="btn ghost" aria-label="Undo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg><span>Undo</span></button>
+      <button id="clearBtn" class="btn ghost"><span>All off</span></button>
+      <button id="showBtn" class="btn ghost" aria-pressed="false"><span>Show 0s and 1s</span></button>
+      <button id="lostBtn" class="btn ghost" aria-pressed="false"><span>Show what was lost</span></button>
+      <button id="changeBtn" class="btn ghost" aria-pressed="false"><span>Show only changes</span></button>
+      <button id="playBtn" class="btn ghost"><span>Pause</span></button>
+      <button id="photoBtn" class="btn ghost"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4zM12 17a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z"/></svg><span>My photo</span></button>
+      <input id="photoIn" type="file" accept="image/*" hidden>
+    </div>
+    <button id="nextBtn" class="btn primary"><span class="t">Next</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+  </div>
+</div>
+
+<div id="hintCard" role="dialog" aria-label="Hint" hidden>
+  <button id="hintClose" class="x" aria-label="Close hint"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  <p class="eyebrow">Stuck? Here is the idea</p>
+  <p id="hintText"></p>
+  <div class="row"><button id="hintShow" class="btn ghost"><span>Show me</span></button><button id="hintDo" class="btn solid"><span>Do it for me</span></button></div>
+</div>
+
+<div id="live" class="sr" aria-live="polite"></div>
+
+<div id="end" class="overlay" hidden>
+  <div class="content">
+    <p class="big">That is all a screen ever does.</p>
+    <p class="note">Switches make numbers. Three numbers make a colour. A grid of colours makes a picture. A picture many times a second makes a video. Everything else is clever ways to store fewer numbers.</p>
+    <div class="actions">
+      <button id="againBtn" class="btn primary"><span>Play again</span></button>
+      <button id="lastBtn" class="btn ghost"><span>Back to my photo</span></button>
+    </div>
+  </div>
+</div>
+
+<div id="start" class="overlay">
+  <div class="content">
+    <p class="eyebrow">A small explorable</p>
+    <h1>Pictures are<br>just <em>numbers</em></h1>
+    <p class="note">A photo. A video. A game. Underneath, it is switches that are on or off. Build up from one switch and see how.</p>
+    <button id="startBtn" class="btn primary big"><span>Start</span></button>
+    <p class="hint">No maths needed. About five minutes.</p>
+  </div>
+</div>
+
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
