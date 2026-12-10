@@ -58,11 +58,11 @@ export class Net {
   // scene 2: what is "a bend"?  max(0, x): flat, then a slope
   drawExplainer() {
     const { g, dpr, W, H } = this; g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H); this.nodes = [];
-    const x0 = W * 0.12, x1 = W * 0.88, y0 = H * 0.78, y1 = H * 0.2, mx = (x0 + x1) / 2;
+    const x0 = W * 0.12, x1 = W * 0.88, y0 = H * 0.68, y1 = H * 0.16, mx = (x0 + x1) / 2;
     g.strokeStyle = '#d3c9b2'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y0); g.moveTo(mx, H * 0.1); g.lineTo(mx, y0 + 4); g.stroke();
     g.strokeStyle = COL.accent; g.lineWidth = 4; g.lineCap = 'round'; g.lineJoin = 'round'; g.beginPath(); g.moveTo(x0, y0); g.lineTo(mx, y0); g.lineTo(x1, y1); g.stroke();
     g.fillStyle = '#fff'; g.strokeStyle = COL.ink; g.lineWidth = 2.5; g.beginPath(); g.arc(mx, y0, 8, 0, TAU); g.fill(); g.stroke();
-    g.fillStyle = COL.ink; g.font = '600 14px "Bricolage Grotesque", system-ui, sans-serif'; g.textAlign = 'left'; g.fillText('flat', x0 + 6, y0 - 10); g.textAlign = 'right'; g.fillText('slope', x1 - 4, y1 + 22);
-    g.fillStyle = COL.muted; g.textAlign = 'center'; g.fillText('a neuron\u2019s picture: flat, then a slope', W / 2, H - 4);
+    g.fillStyle = COL.ink; g.font = '600 14px "Bricolage Grotesque", system-ui, sans-serif'; g.textAlign = 'left'; g.fillText('flat', x0 + 6, y0 - 10); g.textAlign = 'right'; g.fillText('slope', (mx + x1) / 2 - 14, (y0 + y1) / 2 - 6);
+    g.fillStyle = COL.muted; g.textAlign = 'center'; g.fillText('a neuron\u2019s picture: flat, then a slope', W / 2, H - 10);
   }
 }

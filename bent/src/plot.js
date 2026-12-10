@@ -37,6 +37,7 @@ export class Plot {
     if (s.model) this._curve(s.model, s.good);
     if (s.stroke && s.stroke.length > 1) this._stroke(s.stroke);
     if (s.model && s.handles) this._handles(s);
+    if (s.guide) this._guide(s);
   }
 
   // scene 2: the neuron machine. The curve is what the neuron does to every number x; the dot is one number going through it.
@@ -55,6 +56,35 @@ export class Plot {
     g.fillStyle = COL.accent; g.beginPath(); g.arc(this.X(px), this.Y(Math.max(-YMAX, Math.min(YMAX, out))), 10, 0, TAU); g.fill(); g.stroke();                                             // the number coming out
     g.restore();
     g.fillStyle = COL.muted; g.font = '600 13px "Bricolage Grotesque", system-ui, sans-serif'; g.textAlign = 'right'; g.fillText('in', this.X(1), this.Y(0) + 16); g.textAlign = 'left'; g.fillText('out', this.X(0) + 7, this.Y(YMAX) + 12);
+  }
+
+  // a small dark label next to a handle ("pull", "slide"), kept inside the chart
+  _pill(x, y, text) {
+    const { g } = this; g.font = '700 12.5px "Bricolage Grotesque", system-ui, sans-serif'; const w = g.measureText(text).width + 18, h = 22;
+    const cx = Math.max(w / 2 + 4, Math.min(this.W - w / 2 - 4, x)), cy = Math.max(h / 2 + 4, Math.min(this.H - h / 2 - 4, y));
+    g.fillStyle = 'rgba(20,32,43,.92)'; g.beginPath(); g.roundRect(cx - w / 2, cy - h / 2, w, h, 11); g.fill();
+    g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, cx, cy + 0.5); g.textBaseline = 'alphabetic';
+  }
+  // rings = "put it here". A coach finger shows the drag.
+  _guide(s) {
+    const { g } = this, t = s.time || 0;
+    const ring = (r, label) => {
+      const px = this.X(r.x), py = this.Y(r.y), pulse = 1 + 0.12 * Math.sin(t * 5);
+      g.lineWidth = 3; g.strokeStyle = COL.good; g.fillStyle = 'rgba(31,158,143,.16)';
+      if (r.snap) { g.fillStyle = COL.good; g.beginPath(); g.arc(px, py, 14, 0, TAU); g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 3; g.beginPath(); g.moveTo(px - 5, py); g.lineTo(px - 1, py + 4); g.lineTo(px + 6, py - 4); g.stroke(); return; }
+      g.setLineDash([5, 5]); g.beginPath(); g.arc(px, py, 19 * pulse, 0, TAU); g.fill(); g.stroke(); g.setLineDash([]);
+      g.fillStyle = COL.good; g.beginPath(); g.arc(px, py, 3.5, 0, TAU); g.fill();
+    };
+    if (s.hring) ring(s.hring); if (s.ring) ring(s.ring);
+    const c = s.coach; if (c) {                                             // finger: slides from a handle to its ring, again and again
+      const k = (t * 0.55) % 1, e = k < 0.15 ? 0 : k > 0.8 ? 1 : (k - 0.15) / 0.65, ee = e * e * (3 - 2 * e);
+      const fx = this.X(c.from.x + (c.to.x - c.from.x) * ee), fy = this.Y(c.from.y + (c.to.y - c.from.y) * ee);
+      g.setLineDash([2, 7]); g.strokeStyle = 'rgba(20,32,43,.55)'; g.lineWidth = 2.5; g.lineCap = 'round'; g.beginPath(); g.moveTo(this.X(c.from.x), this.Y(c.from.y)); g.lineTo(fx, fy); g.stroke(); g.setLineDash([]);
+      const a = k > 0.9 ? Math.max(0, (1 - k) * 10) : 1; g.globalAlpha = a;
+      g.fillStyle = 'rgba(20,32,43,.28)'; g.beginPath(); g.arc(fx, fy + 4, 22, 0, TAU); g.fill();
+      g.fillStyle = 'rgba(255,255,255,.95)'; g.strokeStyle = COL.ink; g.lineWidth = 2.5; g.beginPath(); g.arc(fx, fy, 17, 0, TAU); g.fill(); g.stroke();
+      g.fillStyle = COL.ink; g.beginPath(); g.arc(fx, fy, 4.5, 0, TAU); g.fill(); g.globalAlpha = 1;
+    }
   }
 
   _grid() {
@@ -96,11 +126,13 @@ export class Plot {
       if (h.kind === 'tip') {                                         // the arm you pull to change how much it bends
         const hn = s.model.ns[h.i], hx = this.X(hn.p), hy = this.Y(s.model.f(hn.p));
         g.setLineDash([3, 5]); g.strokeStyle = COL.ink; g.lineWidth = 1.5; g.beginPath(); g.moveTo(hx, hy); g.lineTo(px, py); g.stroke(); g.setLineDash([]);
-        g.fillStyle = COL.accent; g.strokeStyle = '#fff'; g.lineWidth = 3; g.beginPath(); g.arc(px, py, 13, 0, TAU); g.fill(); g.stroke();
+        g.fillStyle = COL.accent; g.strokeStyle = '#fff'; g.lineWidth = 3; g.beginPath(); g.arc(px, py, 15, 0, TAU); g.fill(); g.stroke();
+        if (s.labels) this._pill(px, py - 30, 'pull');
         g.strokeStyle = '#fff'; g.lineWidth = 2; g.lineCap = 'round'; g.beginPath(); g.moveTo(px, py - 5); g.lineTo(px, py + 5); g.moveTo(px - 3, py - 2.5); g.lineTo(px, py - 5.5); g.lineTo(px + 3, py - 2.5); g.moveTo(px - 3, py + 2.5); g.lineTo(px, py + 5.5); g.lineTo(px + 3, py + 2.5); g.stroke();
       } else if (h.kind === 'hinge') {                                // where the bend sits
         const sel = h.i === s.sel, n = s.model.ns[h.i];
-        g.fillStyle = '#fff'; g.strokeStyle = COL.ink; g.lineWidth = sel ? 3.5 : 2.5; g.beginPath(); g.arc(px, py, sel ? 11 : 8.5, 0, TAU); g.fill(); g.stroke();
+        g.fillStyle = '#fff'; g.strokeStyle = COL.ink; g.lineWidth = sel ? 3.5 : 2.5; g.beginPath(); g.arc(px, py, sel ? 12 : 8.5, 0, TAU); g.fill(); g.stroke();
+        if (s.labels && sel) this._pill(px, py + 30, 'slide');
         g.strokeStyle = COL.ink; g.lineWidth = 2; g.lineCap = 'round'; g.beginPath(); const a = n.s * 4; g.moveTo(px - a * 0.3, py - 3.5); g.lineTo(px + a * 0.7, py); g.lineTo(px - a * 0.3, py + 3.5); g.stroke();   // little arrow = which side bends
       } else {                                                         // the two ends of the straight line
         const pulse = s.pulse ? 1 + 0.18 * Math.sin(t * 5) : 1;

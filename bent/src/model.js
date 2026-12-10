@@ -15,6 +15,7 @@ export const TARGETS = {
   wave: x => 0.75 * Math.sin(2.6 * x),
   bumpy: x => 0.6 * Math.sin(4.6 * x) + 0.15 * x,
   wild: x => 0.55 * Math.sin(5.5 * x) + 0.25 * Math.sin(11 * x + 0.7),
+  corner: x => 0.9 * Math.max(0, x - 0.1),                                  // flat, then up: exactly one bend
   zigzag: x => { const t = (x + 1) * 1.5; return 0.7 * (1 - 4 * Math.abs(t - Math.floor(t + 0.5))); },     // 3 sharp teeth
 };
 
@@ -78,6 +79,49 @@ export function suggestBend(model, prob, share = 1) {
     }
   }
   return { p: best.p, s: best.s, v: best.v * share };
+}
+
+// the best amount for EVERY neuron at once (the line and the hinges stay where they are).
+// This is what the "ring" on the chart shows: pull a neuron's orange dot into its ring and that neuron is set right.
+export function lsAmounts(model, prob, ridge = 1e-6) {
+  const idx = []; model.ns.forEach((q, i) => { if (!q.off) idx.push(i); });
+  const out = model.ns.map(q => q.v), K = idx.length; if (!K) return out;
+  const n = prob.xs.length, cols = idx.map(i => { const q = model.ns[i]; return prob.xs.map(x => { const t = q.s * (x - q.p); return t > 0 ? t : 0; }); });
+  const r = prob.xs.map((x, k) => prob.ts[k] - (model.b + model.m * x)), A = Array.from({ length: K }, () => new Float64Array(K + 1));
+  for (let i = 0; i < K; i++) {
+    for (let j = 0; j < K; j++) { let a = 0; for (let k = 0; k < n; k++) a += cols[i][k] * cols[j][k]; A[i][j] = a + (i === j ? ridge * n : 0); }
+    let b = 0; for (let k = 0; k < n; k++) b += cols[i][k] * r[k]; A[i][K] = b;
+  }
+  for (let c = 0; c < K; c++) {                                              // plain Gaussian elimination: K is tiny
+    let pv = c; for (let i = c + 1; i < K; i++) if (Math.abs(A[i][c]) > Math.abs(A[pv][c])) pv = i;
+    [A[c], A[pv]] = [A[pv], A[c]]; if (Math.abs(A[c][c]) < 1e-12) continue;
+    for (let i = c + 1; i < K; i++) { const f = A[i][c] / A[c][c]; for (let j = c; j <= K; j++) A[i][j] -= f * A[c][j]; }
+  }
+  const sol = new Array(K).fill(0);
+  for (let i = K - 1; i >= 0; i--) { let a = A[i][K]; for (let j = i + 1; j < K; j++) a -= A[i][j] * sol[j]; sol[i] = Math.abs(A[i][i]) < 1e-12 ? 0 : a / A[i][i]; }
+  idx.forEach((i, j) => { out[i] = clamp(sol[j], -9, 9); });
+  return out;
+}
+
+// where should neuron i's hinge sit so that, with its amount set right, the curve matches best?
+export function bestHinge(model, prob, i) {
+  const t = model.clone(); let best = { p: t.ns[i].p, sc: -1 };
+  for (let k = -95; k <= 95; k++) { t.ns[i].p = k / 100; const v = lsAmounts(t, prob); t.ns[i].v = v[i]; const sc = match(t, prob); if (sc > best.sc) best = { p: k / 100, sc, v: v[i] }; }
+  return best;
+}
+
+// which places should the neurons go, one after another? Each pick is the spot that helps the joint fit most.
+export function planNeurons(prob, line, N) {
+  const m = new Model(); m.m = line.m; m.b = line.b; const plan = [];
+  for (let k = 0; k < N; k++) {
+    let best = null;
+    for (let pi = -9; pi <= 9; pi++) for (const s of [1, -1]) {
+      const t = m.clone(); t.add(pi / 10, 0, s); const w = lsAmounts(t, prob); t.ns.forEach((q, i) => { q.v = w[i]; }); const sc = match(t, prob);
+      if (!best || sc > best.sc) best = { sc, p: pi / 10, s, w };
+    }
+    m.add(best.p, 0, best.s); m.ns.forEach((q, i) => { q.v = best.w[i]; }); plan.push({ p: best.p, s: best.s });
+  }
+  return plan;
 }
 
 // "learning" = nudge every knob a tiny step downhill, again and again (Adam, a gentler gradient descent)

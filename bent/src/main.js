@@ -8,7 +8,7 @@
 //   5. let the computer learn                 (tiny nudges downhill)
 //   6. sandbox: draw any curve                (payoff)
 // ---------------------------------------------------------------------------
-import { Model, TARGETS, makeProblem, match, bestLine, suggestBend, Trainer, strokeToProblem, clamp } from './model.js';
+import { Model, TARGETS, makeProblem, match, bestLine, Trainer, strokeToProblem, clamp, lsAmounts, bestHinge, planNeurons } from './model.js';
 import { Plot, drawSpark } from './plot.js';
 import { Net } from './net.js';
 import { sound } from './sound.js';
@@ -23,7 +23,7 @@ const plot = new Plot($('plot')), net = new Net($('net'));
 const S = {
   i: -1, busy: false, time: 0, t0: 0, model: new Model(), prob: makeProblem(TARGETS.wave), sel: -1,
   drag: null, stroke: null, strokeStart: null, trainer: null, learning: false, steps: 0, hist: [], build: null, tween: null,
-  keep: null, pulse: false, glow: -1, goal: 95, done: false, bends: 8, shownMatch: -1,
+  keep: null, tw: [], lastAct: 0, pulse: false, glow: -1, goal: 95, done: false, bends: 8, shownMatch: -1,
 };
 const dpr2 = () => Math.min(window.devicePixelRatio || 1, 2);
 const live = t => { $('live').textContent = t; };
@@ -74,6 +74,7 @@ function viewModel() {
   return v;
 }
 const score = () => match(viewModel(), S.prob);
+const tipD = n => Math.min(0.4, Math.max(0.12, n.s > 0 ? 1 - n.p : n.p + 1));          // how far along the bend the orange dot sits
 function setProblem(prob) { S.prob = prob; }
 function startTraining(opts = {}) { S.trainer = new Trainer(S.model, S.prob, { lrV: 0.08, lrP: 0.008 }); S.learning = true; S.steps = 0; S.hist = []; S.fast = opts.fast; }
 
@@ -90,12 +91,13 @@ const scenes = [
   { // 1. a straight line cannot copy a wave
     name: 'line', cfg: { tools: ['bestBtn'], net: null, code: false },
     enter() {
-      S.prob = makeProblem(TARGETS.wave); S.model = new Model(); S.model.setLineEnds(0.6, 0.25); S.sel = -1; this.moves = 0; this.revealed = false; this.best = Math.round(match(Object.assign(new Model(), bestLine(S.prob)), S.prob)); S.goal = 101; S.pulse = true;
-      caption('Copy the wave with one straight line', 'Drag the two dark dots.');
+      S.prob = makeProblem(TARGETS.wave); S.model = new Model(); S.model.setLineEnds(0.6, 0.25); S.sel = -1; this.moves = 0; this.revealed = false; this.touched = false; this.best = Math.round(match(Object.assign(new Model(), bestLine(S.prob)), S.prob)); S.goal = 101; S.pulse = true;
+      caption('Copy the wave with one straight line', 'Drag the two dark dots up or down.');
     },
     reveal() { if (this.revealed) return; this.revealed = true; S.pulse = false; caption(`Even the perfect line scores only ${this.best}%`, 'A straight line can never bend. So what can?'); showNext(); },
     update() { if (S.time > 25) this.reveal(); },
     lineDragEnd() { if (++this.moves >= 4) this.reveal(); },
+    guide() { if (this.touched || this.revealed) return null; const yl = S.model.lineEnds()[0]; return { coach: { from: { x: -1, y: yl }, to: { x: -1, y: yl > 0 ? yl - 0.7 : yl + 0.7 } } }; },
     handles: { line: true, bend: false },
   },
   { // 2. what is a neuron?  build one, one operation at a time
@@ -127,35 +129,60 @@ const scenes = [
     },
     handles: null,
   },
-  { // 3. one neuron on top of the line
-    name: 'one', cfg: { tools: ['addBtn', 'flipBtn', 'codeBtn'], net: 'bend', code: true },
+  { // 3. one neuron: make a corner out of a flat line
+    name: 'one', cfg: { tools: ['addBtn', 'codeBtn'], net: 'bend', code: true }, snap: true,
     enter() {
-      S.prob = makeProblem(TARGETS.wave); S.model = new Model(); Object.assign(S.model, bestLine(S.prob)); S.sel = -1; this.base = Math.round(score()); this.done = false; S.goal = 101;
-      caption('Put one neuron on top of the line', 'Its bend is added to the line. Press + Neuron.'); $('addBtn').disabled = false; $('flipBtn').disabled = true;
+      S.prob = makeProblem(TARGETS.corner); S.model = new Model(); S.model.setLineEnds(0, 0); S.sel = -1; this.done = false; this.touched = false; S.goal = 101; this.ideal = null; this.phase = 0;
+      caption('Here is a flat line. Make a corner.', 'Press + Neuron to add one bend.'); $('addBtn').disabled = false;
     },
-    add() { if (S.model.ns.length >= 1) return; const b = suggestBend(S.model, S.prob, 0.15); S.sel = S.model.add(b.p, b.v, b.s); $('addBtn').disabled = true; $('flipBtn').disabled = false; sound.add(0); caption('Now shape its bend', 'White dot: where it bends. Orange dot: how steep.'); },
+    add() {
+      if (S.model.ns.length) return; S.sel = S.model.add(-0.55, 0.35, 1); this.ideal = bestHinge(S.model, S.prob, 0); this.touched = false; this.phase = 0; $('addBtn').disabled = true; sound.add(0);
+      caption('Copy the dotted corner', 'Drag the white dot into its ring.');
+    },
+    amount() { return lsAmounts(S.model, S.prob)[0]; },
+    guide() {
+      const n = S.model.ns[0]; if (!n) return null; const out = { labels: true }; if (this.done) return out;
+      const hOk = Math.abs(n.p - this.ideal.p) < 0.012;
+      if (hOk !== (this.phase === 1) && !S.drag) { this.phase = hOk ? 1 : 0; this.touched = false; caption(hOk ? 'Now make it steeper' : 'Copy the dotted corner', hOk ? 'Pull the orange dot into its ring.' : 'Drag the white dot into its ring.'); }
+      if (!hOk) { out.hring = { x: this.ideal.p, y: S.model.f(this.ideal.p) - S.model.bendAt(0, this.ideal.p) }; if (!this.touched) out.coach = { from: { x: n.p, y: S.model.f(n.p) }, to: out.hring }; }
+      else { const d = tipD(n), tx = n.p + n.s * d, v = this.amount(); out.ring = { x: tx, y: S.model.f(tx) + (v - n.v) * d, snap: Math.abs(v - n.v) * d < 0.012 }; if (!this.touched && !out.ring.snap) out.coach = { from: { x: tx, y: S.model.f(tx) }, to: out.ring }; }
+      return out;
+    },
+    snapHinge() { const n = S.model.ns[0]; if (Math.abs(n.p - this.ideal.p) < 0.05 && n.p !== this.ideal.p) { n.p = this.ideal.p; sound.step(1); } },
+    snapTip() { const n = S.model.ns[0], v = this.amount(); if (Math.abs(v - n.v) * tipD(n) < 0.07 && n.v !== v) { n.v = v; sound.step(1); } },
     update() {
       if (this.done || !S.model.ns.length) return; const m = Math.round(score());
-      if (m >= this.base + 7 || S.time > 60) { this.done = true; caption(m > this.base ? 'One neuron, and it is already closer' : 'Even one neuron helps', `${this.base}% to ${m}%. Line + bend = a better curve.`); showNext(); }
+      if (m >= 98) { this.done = true; caption('A perfect corner, from one neuron', 'White dot: where it bends. Orange dot: how steep.'); showNext(); }
+      else if (S.time > 100) { this.done = true; caption('Close enough. Let us keep going', 'You can always press Hint.'); showNext(); }
     },
-    handles: { line: true, bend: true },
+    handles: { line: false, bend: true },
   },
-  { // 4. many neurons
-    name: 'many', cfg: { tools: ['addBtn', 'flipBtn', 'delBtn', 'codeBtn'], net: 'net', code: true, note: 'Each circle is a neuron. Its little picture is the bend it makes.' },
+  { // 4. many neurons: each press adds one, places it and tunes everything (animated). You choose how many.
+    name: 'many', cfg: { tools: ['addBtn', 'codeBtn'], net: 'net', code: true, note: 'Each circle is a neuron. Its little picture is the bend it makes.' }, snap: true,
     enter() {
-      S.prob = makeProblem(TARGETS.bumpy); S.model = new Model(); Object.assign(S.model, bestLine(S.prob)); S.sel = -1; this.done = false; S.goal = 75;
-      caption('Add more neurons', 'Each one adds a bend. Together they trace the curve.'); $('addBtn').disabled = false; $('flipBtn').disabled = true; $('delBtn').disabled = true;
+      S.prob = makeProblem(TARGETS.bumpy); S.model = new Model(); Object.assign(S.model, bestLine(S.prob)); S.sel = -1; this.done = false; S.goal = 75; this.k = 0; this.touched = true;
+      this.plan = planNeurons(S.prob, S.model, 8);
+      caption('Now add more neurons', 'Press + Neuron. The game places and tunes each one.'); $('addBtn').disabled = false;
     },
-    add() { if (S.model.ns.length >= 8) return; const b = suggestBend(S.model, S.prob, 0.15); S.sel = S.model.add(b.p, b.v, b.s); sound.add(S.model.ns.length - 1); this.sync(); },
-    sync() { $('addBtn').disabled = S.model.ns.length >= 8; $('flipBtn').disabled = S.sel < 0; $('delBtn').disabled = S.sel < 0; },
+    // put the next neuron in its best spot, then glide every amount to the best setting (this is a calculation, not learning: the next step is the real thing)
+    add(quiet) {
+      if (this.k >= 8) return; const q = this.plan[this.k++]; S.sel = S.model.add(q.p, 0, q.s); this.sync();
+      const A = this.amounts(), from = S.model.ns.map(n => n.v); tween(quiet ? 0.01 : 0.9, e => S.model.ns.forEach((n, j) => { n.v = from[j] + (A[j] - from[j]) * e; }));
+      if (!quiet) { sound.add(this.k - 1); caption(`${this.k} ${this.k === 1 ? 'neuron' : 'neurons'}`, this.k < 3 ? 'Each new neuron makes the copy closer.' : 'Watch the match climb. Try dragging an orange dot too.'); }
+    },
+    sync() { $('addBtn').disabled = this.k >= 8; },
+    amounts() { return lsAmounts(S.model, S.prob); },
+    guide() { const n = S.model.ns[S.sel]; if (!n) return { labels: true }; const A = this.amounts(), d = tipD(n), tx = n.p + n.s * d; return { labels: true, ring: { x: tx, y: S.model.f(tx) + (A[S.sel] - n.v) * d, snap: Math.abs(A[S.sel] - n.v) * d < 0.015 } }; },
+    snapTip(i) { const n = S.model.ns[i], v = this.amounts()[i]; if (Math.abs(v - n.v) * tipD(n) < 0.07 && n.v !== v) { n.v = v; sound.step(1); } },
+    fitAll(to = 5) { while (this.k < to) this.add(true); this.sync(); const A = this.amounts(), from = S.model.ns.map(q => q.v); tween(1.2, e => S.model.ns.forEach((q, j) => { q.v = from[j] + (A[j] - from[j]) * e; })); caption(`${this.k} neurons`, 'The game tuned all of them.'); },
     update() {
-      if (this.done) return; const m = Math.round(score());
-      if (m >= 75) { this.done = true; caption('Smooth. A curve is just bends, added up', `${S.model.ns.length} neurons, ${m}% match`); showNext(); }
-      else if (S.time > 55 && S.model.ns.length >= 3) { this.done = true; caption('Fiddly, right? Let us look inside', `${m}% so far. That is fine.`); showNext(); }
+      if (this.done || S.tw.length) return; const ns = S.model.ns, m = Math.round(score());
+      if (m >= 75) { this.done = true; caption('Smooth. A curve is just bends, added up', 'Every neuron you add makes the copy closer.'); showNext(); }
+      else if (S.time > 120 && ns.length >= 3) { this.done = true; caption('Fiddly, right? Let us look inside', `${m}% so far. That is fine.`); showNext(); }
     },
     exit() { S.keep = S.model.clone(); },
     count: () => `Neurons ${S.model.ns.length} of 8`,
-    handles: { line: true, bend: true },
+    handles: { line: false, bend: true },
   },
   { // 5. look inside: this IS a neural network
     name: 'inside', cfg: { tools: ['buildBtn', 'codeBtn'], net: 'net', code: true, note: 'x goes into every neuron. Each one makes a bend. Add the bends to the line and you get y.' },
@@ -180,7 +207,7 @@ const scenes = [
     name: 'learn', cfg: { tools: ['learnBtn', 'resetBtn', 'codeBtn'], net: 'net', code: true, spark: true, note: 'Every neuron has knobs: where it bends, which way, how steep.' }, codeKind: 'learn',
     enter() {
       S.prob = makeProblem(TARGETS.bumpy); S.model = Model.evenly(8, bestLine(S.prob)); S.sel = -1; S.learning = false; S.trainer = null; S.steps = 0; S.hist = []; this.done = false; S.goal = 94;
-      $('learnBtn').firstElementChild.textContent = 'Learn'; caption('Who turns all those knobs?', 'You did it by hand. Now let the computer do it.');
+      $('learnBtn').firstElementChild.textContent = 'Learn'; caption('Who finds all those bends?', 'Last time the game did the sums. A real network finds them by trial and error.');
     },
     update() {
       if (!S.learning || this.done) return;
@@ -213,7 +240,7 @@ const sc = () => scenes[S.i];
 async function go(i) {
   if (S.busy) return; S.busy = true;
   const old = sc(); if (old && old.exit) old.exit();
-  S.i = i; S.time = 0; S.userDrew = false; S.stroke = null; S.learning = false; S.build = null; S.glow = -1; S.drag = null; S.done = false;
+  S.tw = []; closeHint(); S.lastAct = performance.now(); S.i = i; S.time = 0; S.userDrew = false; S.stroke = null; S.learning = false; S.build = null; S.glow = -1; S.drag = null; S.done = false;
   const s = scenes[i]; layout(s.cfg); setDots(i); s.enter(); S.shownMatch = -1; renderCode();
   if (s.name === 'inside' || s.name === 'many' || s.name === 'learn' || s.name === 'sandbox') net.resize();
   S.busy = false;
@@ -277,7 +304,7 @@ $('plot').addEventListener('pointerdown', e => {
   if (s.cfg.drawing) { plot.c.setPointerCapture(e.pointerId); S.stroke = [{ x: plot.ix(px), y: plot.iy(py) }]; S.userDrew = true; $('drawHint').style.display = 'none'; S.learning = false; return; }
   const hs = plot.handles(S.model, handleCfg()); let best = null, bd = 1e9; const R = coarse ? 34 : 26;
   for (const h of hs) { const d = Math.hypot(plot.X(h.x) - px, plot.Y(h.y) - py) - (h.kind === 'tip' ? 6 : 0); if (d < R && d < bd) { bd = d; best = h; } }
-  if (!best) return; plot.c.setPointerCapture(e.pointerId);
+  if (!best) return; plot.c.setPointerCapture(e.pointerId); s.touched = true;
   S.drag = { h: best, offY: best.y - plot.iy(py), offX: best.x - plot.ix(px), moved: false };
   if (best.kind !== 'line') { S.sel = best.i; const q = sc(); if (q.sync) q.sync(); }
   sound.tap();
@@ -289,6 +316,7 @@ $('plot').addEventListener('pointermove', e => {
   if (d.h.kind === 'line') { const [yl, yr] = m.lineEnds(), v = clamp(y, -1.4, 1.4); d.h.i === 0 ? m.setLineEnds(v, yr) : m.setLineEnds(yl, v); }
   else if (d.h.kind === 'hinge') { m.ns[d.h.i].p = clamp(plot.ix(px) + d.offX, -0.95, 0.95); }
   else { const n = m.ns[d.h.i], room = n.s > 0 ? 1 - n.p : n.p + 1, dd = Math.min(0.4, Math.max(0.12, room)), tx = n.p + n.s * dd; n.v = clamp(n.v + (y - m.f(tx)) / dd, -9, 9); }
+  const q = sc(); if (q.snap) { if (d.h.kind === 'hinge' && q.snapHinge) q.snapHinge(d.h.i); else if (d.h.kind === 'tip' && q.snapTip) q.snapTip(d.h.i); }
   sound.drag(score() / 100);
 });
 const lift = () => {
@@ -319,16 +347,90 @@ $('plot').addEventListener('keydown', e => {
   const q = sc(); if (q.lineDragEnd && id[0] === 'L') { S.kbdMoves = (S.kbdMoves || 0) + 1; if (S.kbdMoves % 3 === 0) q.lineDragEnd(); }
 });
 
+
+// ---------------------------------------------------------------- tweens (used by the "Show me" and "Do it for me" hints)
+function tween(dur, fn, done) { S.tw.push({ t: 0, dur, fn, done }); }
+function stepTweens(dt) {
+  for (const w of S.tw) { w.t += dt / w.dur; const t = Math.min(1, w.t); w.fn(t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2); }
+  const fin = S.tw.filter(w => w.t >= 1); S.tw = S.tw.filter(w => w.t < 1); fin.forEach(w => w.done && w.done());
+}
+const setRange = (id, v) => { const r = $(id); r.value = v; r.dispatchEvent(new Event('input', { bubbles: true })); };
+
+// ---------------------------------------------------------------- the Hint button: what to do, a demo, or "just do it"
+const HINTS = {
+  line: () => ({
+    text: 'Drag the two dark dots up or down to tilt the orange line so it follows the wave. You will not get it perfect, because a straight line cannot bend. That is the whole point of this step.',
+    show: () => { sc().touched = true; $('bestBtn').click(); }, showLabel: 'Show the best line', doit: () => { sc().touched = true; $('bestBtn').click(); },
+  }),
+  neuron: () => {
+    const z = S.nz.step, T = [
+      'A neuron is a tiny machine. A number goes in, a number comes out. Press the button to open it up and see what it does to the number.',
+      'w is the weight. The neuron multiplies every number by w. Drag the Weight slider: a bigger w makes a steeper line, and a negative w flips it upside down.',
+      'b is the bias. The neuron adds b to the result. Drag the Bias slider: the whole line slides up or down.',
+      'The cut: anything below zero becomes zero. A flat part, then a slope: that is one bend. Drag the sliders and watch where the corner moves. When you are ready, press Next.'][z];
+    return {
+      text: T,
+      show: z === 0 ? null : () => { const id = z >= 2 ? 'bRange' : 'wRange', seq = z >= 2 ? [0.5, -0.5, 0] : [1.8, -1.2, 1.2]; let k = 0; const go1 = () => { if (k >= seq.length) return; const r = $(id), a = +r.value, b = seq[k++]; tween(0.8, e => setRange(id, a + (b - a) * e), go1); }; go1(); },
+      doit: () => { if (z === 3 || z === 0) { $('nextBtn').click(); return; } const id = z === 1 ? 'wRange' : 'bRange', to = z === 1 ? 1.6 : -0.3, a = +$(id).value; tween(0.7, e => setRange(id, a + (to - a) * e), () => $('nextBtn').click()); },
+    };
+  },
+  one: () => {
+    const s = sc(), n = S.model.ns[0];
+    if (!n) return { text: 'Press the + Neuron button. It adds one neuron, which is one bend, on top of the flat line.', show: () => { $('addBtn').classList.add('flash'); setTimeout(() => $('addBtn').classList.remove('flash'), 2600); }, showLabel: 'Point at it', doit: () => s.add() };
+    return {
+      text: 'A neuron has two controls. WHERE it bends: slide the white dot left or right. HOW STEEP it bends: pull the orange dot up or down. Each one has a green ring. Drag the dot into its ring and it is set perfectly.',
+      show: () => { s.touched = false; }, doit: () => { s.touched = true; const p0 = n.p; tween(0.7, e => { n.p = p0 + (s.ideal.p - p0) * e; }, () => { const v0 = n.v, v1 = s.amount(); tween(0.7, e => { n.v = v0 + (v1 - v0) * e; }); }); },
+    };
+  },
+  many: () => {
+    const s = sc();
+    return {
+      text: 'Press + Neuron. Each new neuron is placed in a smart spot and tuned for you, and the match goes up. About five neurons are enough to reach 75%. You can also drag any orange dot into its green ring to tune it yourself.',
+      show: () => { $('addBtn').classList.add('flash'); setTimeout(() => $('addBtn').classList.remove('flash'), 2600); }, showLabel: 'Point at the button', doit: () => s.fitAll(5),
+    };
+  },
+  inside: () => ({
+    text: 'Each circle below is one neuron, drawn as the bend it makes. Tap a circle to switch that neuron off and watch the curve change. Press "Build it up" to see the neurons added one at a time.',
+    show: () => $('buildBtn').click(), showLabel: 'Build it up', doit: () => $('buildBtn').click(),
+  }),
+  learn: () => ({
+    text: 'So far you turned the knobs by hand. A computer does it by itself: it measures how far off the curve is, nudges every knob a tiny bit to shrink that gap, and repeats. Press Learn and watch the match climb.',
+    show: () => { if (!S.learning) $('learnBtn').click(); }, showLabel: 'Press Learn for me', doit: () => { if (!S.learning) $('learnBtn').click(); },
+  }),
+  sandbox: () => ({
+    text: 'Draw any shape on the chart with your finger or mouse. The neurons will learn to copy it. Then drag the Neurons slider: with only a few neurons the copy is rough, with many it is smooth.',
+    show: () => { const pts = Array.from({ length: 48 }, (_, i) => { const x = -0.92 + (1.84 * i) / 47; return { x, y: 0.62 * Math.sin(6.2 * x + 0.5) * (1 - 0.35 * Math.abs(x)) }; }); S.userDrew = true; $('drawHint').style.display = 'none'; tween(1.4, e => { S.stroke = pts.slice(0, Math.max(2, Math.floor(e * pts.length))); }, () => lift()); },
+    showLabel: 'Draw one for me', doit: () => $('zigBtn').click(),
+  }),
+};
+const hintBtn = $('hintBtn'), hintCard = $('hintCard');
+const hintFor = () => { const s = sc(); return s && HINTS[s.name] ? HINTS[s.name]() : null; };
+function openHint() {
+  const h = hintFor(); if (!h) return; $('hintText').textContent = h.text; live(h.text);
+  $('hintShow').style.display = h.show ? 'inline-flex' : 'none'; $('hintShow').firstElementChild.textContent = h.showLabel || 'Show me';
+  $('hintDo').style.display = h.doit ? 'inline-flex' : 'none'; hintCard.hidden = false; hintBtn.setAttribute('aria-expanded', 'true'); hintBtn.classList.remove('nudge');
+}
+function closeHint() { hintCard.hidden = true; hintBtn.setAttribute('aria-expanded', 'false'); }
+hintBtn.onclick = () => { sound.start(); sound.tap(); hintCard.hidden ? openHint() : closeHint(); };
+$('hintClose').onclick = () => { sound.tap(); closeHint(); };
+$('hintShow').onclick = () => { closeHint(); sound.tap(); const h = hintFor(); if (h && h.show) h.show(); };
+$('hintDo').onclick = () => { closeHint(); sound.tap(); const h = hintFor(); if (h && h.doit) h.doit(); };
+// if nobody has touched anything for a while, the Hint button starts to breathe
+addEventListener('pointerdown', () => { S.lastAct = performance.now(); hintBtn.classList.remove('nudge'); }, true);
+addEventListener('keydown', () => { S.lastAct = performance.now(); }, true);
+
 // ---------------------------------------------------------------- the loop
 let last = performance.now(), prevSel = -2;
 function frame(now) {
   requestAnimationFrame(frame); const dt = Math.min(0.05, (now - last) / 1000); last = now; const s = sc(); if (!s) return;
-  S.time += dt;
+  S.time += dt; stepTweens(dt);
+  if (S.i >= 0 && hintCard.hidden && performance.now() - S.lastAct > 18000 && $('nextBtn').style.display === 'none') hintBtn.classList.add('nudge');
   if (S.tween) { S.tween.t += dt / 0.7; const t = Math.min(1, S.tween.t), e = 1 - Math.pow(1 - t, 3); S.model.setLineEnds(S.tween.from[0] + (S.tween.to[0] - S.tween.from[0]) * e, S.tween.from[1] + (S.tween.to[1] - S.tween.from[1]) * e); if (t >= 1) { S.tween = null; if (s.reveal) s.reveal(); } }
-  if (s.update) s.update(dt);
+  if (s.update && !S.drag) s.update(dt);                                   // captions never change under your finger: the chart would jump
   if (s.custom) { s.draw(); return; }
   const vm = viewModel(), m = match(vm, S.prob), good = m >= S.goal - 0.01 && S.goal <= 100;
-  plot.draw({ prob: S.prob, model: vm, good, stroke: S.stroke, handles: !!(s.handles && (s.handles.line || s.handles.bend)), ...handleCfg(), time: S.time, pulse: S.pulse });
+  const gd = s.guide && !S.stroke ? s.guide() : null;
+  plot.draw({ prob: S.prob, model: vm, good, stroke: S.stroke, handles: !!(s.handles && (s.handles.line || s.handles.bend)), ...handleCfg(), time: S.time, pulse: S.pulse, guide: !!gd, labels: !!(gd && gd.labels), ring: gd && gd.ring, hring: gd && gd.hring, coach: gd && !S.drag ? gd.coach : null });
   if (s.cfg.net === 'bend') net.drawExplainer(); else if (s.cfg.net) net.draw(vm, S.sel, { glow: S.glow });
   const r = Math.round(m); if (r !== S.shownMatch) { S.shownMatch = r; $('matchNum').textContent = r; $('matchBar').style.width = r + '%'; }
   $('readout').classList.toggle('good', good); $('count').textContent = s.count ? s.count() : '';
@@ -338,4 +440,4 @@ function frame(now) {
 requestAnimationFrame(frame);
 
 if (params.has('skip')) { $('start').hidden = true; go(Math.min(Math.max(+params.get('scene') || 0, 0), scenes.length - 1)); }
-window.__bent = { go, S, scenes, score: () => score(), plot, net };
+window.__bent = { go, S, scenes, score: () => score(), plot, net, guide: () => { const s = sc(); return s && s.guide ? s.guide() : null; } };

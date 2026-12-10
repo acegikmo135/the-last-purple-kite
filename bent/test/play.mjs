@@ -16,6 +16,7 @@ for (const [name, w, h, touch] of sizes) {
   const score = () => p.evaluate(() => window.__bent.score());
   const box = () => p.$eval('#plot', el => { const r = el.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; });
   const pt = async (b, x, y) => ({ x: b.x + 30 + ((x + 1) / 2) * (b.w - 60), y: b.y + 20 + ((1.25 - y) / 2.5) * (b.h - 40) });
+  const dragData = async (a, z) => { const bx = await box(); await dragTo(await pt(bx, a.x, a.y), await pt(bx, z.x, z.y)); };
   const dragTo = async (a, z) => { await p.mouse.move(a.x, a.y); await p.mouse.down(); await p.mouse.move(z.x, z.y, { steps: 10 }); await p.mouse.up(); await wait(120); };
   const visible = sel => p.$eval(sel, el => getComputedStyle(el).display !== 'none');
   const next = async () => { await p.waitForFunction(() => getComputedStyle(document.getElementById('nextBtn')).display !== 'none', null, { timeout: 90000 }); await p.click('#nextBtn', { force: true }); await wait(700); };
@@ -31,23 +32,27 @@ for (const [name, w, h, touch] of sizes) {
   assert.equal(await sceneNow(), 1); const setR = (id, v) => p.evaluate(([id, v]) => { const r = document.getElementById(id); r.value = v; r.dispatchEvent(new Event('input', { bubbles: true })); }, [id, v]);
   await next(); await setR('wRange', 1.6); await shot('2a-multiply'); await next(); await setR('bRange', -0.3); await shot('2b-add'); await next(); await setR('bRange', -0.4); await shot('2c-cut');
   assert.ok(await p.evaluate(() => document.getElementById('formula').textContent.includes('max(0')), 'the formula should show the cut'); await next();
-  // 2. one bend: add, drag its arm, match must go up
-  assert.equal(await sceneNow(), 2); b = await box(); const before = await score();
-  await p.click('#addBtn', { force: true }); await wait(300);
-  const tip = await p.evaluate(() => { const { plot, S } = window.__bent; return plot.handles(S.model, { lineHandles: false, bendHandles: true, sel: S.sel }).find(h => h.kind === 'tip'); });
-  assert.ok(tip, 'tip handle should exist after adding a bend');
-  const a = await pt(b, tip.x, tip.y); const tgt = await p.evaluate(() => { const { S } = window.__bent; const xs = S.prob.xs, ts = S.prob.ts; const n = S.model.ns[0]; const dx = n.s * 0.4; let bi = 0; return ts[xs.findIndex(x => x >= n.p + dx)]; });
-  await dragTo(a, await pt(b, tip.x, tgt)); const after = await score(); assert.ok(after > before - 1, `dragging the arm should not make it much worse (${before} -> ${after})`);
-  await shot('2-onebend');
-  await p.evaluate(() => { const { S } = window.__bent; S.time = 61; }); await wait(300); await next();
-  // 3. more bends: add four, drag one hinge sideways, then jump to a good model through the app state
-  assert.equal(await sceneNow(), 3);
-  for (let k = 0; k < 4; k++) { await p.click('#addBtn', { force: true }); await wait(200); }
-  const hinge = await p.evaluate(() => { const { plot, S } = window.__bent; const h = plot.handles(S.model, { lineHandles: false, bendHandles: true, sel: -1 }).filter(q => q.kind === 'hinge'); return { h: h[1], p: S.model.ns[h[1].i].p }; });
-  b = await box(); await dragTo(await pt(b, hinge.h.x, hinge.h.y), await pt(b, hinge.h.x + 0.2, hinge.h.y)); const moved = await p.evaluate(i => window.__bent.S.model.ns[i].p, hinge.h.i); assert.ok(Math.abs(moved - hinge.p) > 0.05, 'hinge should slide');
-  await shot('3-many');
-  await p.evaluate(() => { const { S } = window.__bent; S.time = 56; }); await wait(300); await next();
-  // 4. inside: tap two bends in the network picture
+  // 3. one neuron: press +Neuron, then really drag the white dot and the orange dot into their rings
+  assert.equal(await sceneNow(), 2); b = await box();
+  const guide = () => p.evaluate(() => window.__bent.guide()), handles = () => p.evaluate(() => { const { plot, S } = window.__bent; return plot.handles(S.model, { lineHandles: false, bendHandles: true, sel: S.sel }); });
+  await p.click('#addBtn', { force: true }); await wait(400);
+  let g = await guide(); assert.ok(g && g.hring, 'a ring should show where the white dot goes'); let hs = await handles(); const hinge = hs.find(h => h.kind === 'hinge');
+  await shot('2-onebend'); await dragData(hinge, g.hring); await wait(200);
+  g = await guide(); assert.ok(g.ring, 'after the hinge is placed, a ring should show where the orange dot goes'); hs = await handles(); const tip = hs.find(h => h.kind === 'tip');
+  await dragData(tip, g.ring); await wait(300);
+  assert.ok(await score() > 97, 'dragging both dots into their rings should copy the corner exactly (got ' + await score() + ')');
+  assert.ok(await visible('#nextBtn'), 'Next should appear'); await shot('2c-corner'); await next();
+  // 4. many neurons: each press adds one AND tunes everything (animated); five reach 75%. Then tune one by hand into its ring.
+  assert.equal(await sceneNow(), 3); b = await box(); let last = await score();
+  for (let k = 0; k < 5; k++) { await p.click('#addBtn', { force: true }); await wait(1100); const sc2 = await score(); assert.ok(sc2 >= last - 0.5, `every neuron should help (${last} -> ${sc2})`); last = sc2; }
+  assert.ok(last >= 75, 'five neurons should reach 75% (got ' + last + ')'); assert.ok(await visible('#nextBtn'), 'Next should appear'); await shot('3-many');
+  { const t2 = (await handles()).find(h => h.kind === 'tip'), gg = await guide(); assert.ok(gg.ring && gg.ring.snap, 'after auto-tuning the ring is already satisfied');
+    await dragData(t2, { x: t2.x, y: t2.y - 0.3 }); await wait(200); const worse = await score(); assert.ok(worse < last - 1, 'pulling it away should hurt'); const g2 = await guide(); const t3 = (await handles()).find(h => h.kind === 'tip');
+    await dragData(t3, g2.ring); await wait(300); assert.ok(await score() > last - 0.5, 'pulling it back into the ring should restore the match'); }
+  // the Hint button: opens a card with text, and "Do it for me" really does it
+  await p.click('#hintBtn', { force: true }); await wait(250); assert.ok(await visible('#hintCard'), 'the hint card should open'); assert.ok((await p.$eval('#hintText', e => e.textContent)).length > 40); await shot('3h-hint');
+  await p.click('#hintClose', { force: true }); await wait(150); assert.ok(!(await visible('#hintCard')), 'the hint card should close'); await next();
+  // 5. inside: tap two bends in the network picture
   assert.equal(await sceneNow(), 4); const nb = await p.$eval('#net', el => { const r = el.getBoundingClientRect(); return { x: r.x, y: r.y }; });
   const nodes = await p.evaluate(() => window.__bent.net.nodes.slice(0, 2).map(n => ({ x: n.x, y: n.y })));
   for (const n of nodes) { await p.mouse.click(nb.x + n.x, nb.y + n.y); await wait(250); }

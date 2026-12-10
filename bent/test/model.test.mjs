@@ -1,6 +1,6 @@
 // Run: node test/model.test.mjs   (plain asserts, no framework)
 import assert from 'node:assert/strict';
-import { Model, makeProblem, TARGETS, match, bestLine, suggestBend, Trainer, strokeToProblem, linspace } from '../src/model.js';
+import { Model, makeProblem, TARGETS, match, bestLine, suggestBend, Trainer, strokeToProblem, linspace, lsAmounts, bestHinge, planNeurons } from '../src/model.js';
 
 let n = 0; const test = (name, fn) => { fn(); n++; console.log('  ok -', name); };
 const lineOnly = prob => { const m = new Model(); Object.assign(m, bestLine(prob)); return m; };
@@ -67,6 +67,27 @@ test('a hand-drawn stroke becomes a clean curve (any order, gaps filled)', () =>
   pts.reverse(); const p = strokeToProblem(pts); assert.ok(p && p.xs.length === 120);
   const m = new Model(); const copy = TARGETS.wave; assert.ok(Math.abs(p.ts[60] - 0.5 * Math.sin(0)) < 0.05); assert.ok(copy);
   assert.equal(strokeToProblem([{ x: 0, y: 0 }, { x: 0.1, y: 0 }, { x: 0.2, y: 0 }, { x: 0.3, y: 0 }]), null);   // too short to be a curve
+});
+
+test('one neuron copies a corner exactly (scene 3 is winnable)', () => {
+  const prob = makeProblem(TARGETS.corner), m = new Model(); m.add(-0.5, 0.35, 1);
+  assert.ok(match(m, prob) < 60, 'a badly placed bend should leave room to improve');
+  const h = bestHinge(m, prob, 0); assert.ok(Math.abs(h.p - 0.1) < 0.03 && Math.abs(h.v - 0.9) < 0.05 && h.sc > 99, JSON.stringify(h));
+  m.ns[0].p = h.p; m.ns[0].v = lsAmounts(m, prob)[0]; assert.ok(match(m, prob) > 99);
+});
+
+test('the ring (best amounts, all at once) cannot be beaten by nudging any amount', () => {
+  const prob = makeProblem(TARGETS.bumpy), m = lineOnly(prob); for (const q of planNeurons(prob, m, 4)) m.add(q.p, 0, q.s);
+  const v = lsAmounts(m, prob); m.ns.forEach((q, i) => { q.v = v[i]; }); const best = match(m, prob);
+  for (let i = 0; i < 4; i++) for (const d of [-0.05, 0.05]) { m.ns[i].v += d; assert.ok(match(m, prob) <= best + 1e-9); m.ns[i].v -= d; }
+});
+
+test('placing neurons for the player: every extra neuron helps, 5 reach 75%', () => {
+  const prob = makeProblem(TARGETS.bumpy), m = lineOnly(prob), plan = planNeurons(prob, m, 8), path = [match(m, prob)];
+  for (const q of plan) { m.add(q.p, 0, q.s); const v = lsAmounts(m, prob); m.ns.forEach((n2, i) => { n2.v = v[i]; }); path.push(match(m, prob)); }
+  console.log('     bumpy, 0..8 neurons:', path.map(Math.round).join(' '));
+  for (let i = 1; i < path.length; i++) assert.ok(path[i] >= path[i - 1] - 1e-6, 'never worse');
+  assert.ok(path[5] >= 75 && path[6] >= 85, 'the scene goal must be reachable');
 });
 
 console.log(n + ' tests passed');

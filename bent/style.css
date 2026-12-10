@@ -18,10 +18,10 @@ button, input { font: inherit; color: inherit; } button { cursor: pointer; }
 /* ---- page grid: caption on top, the chart in the middle, buttons at the bottom ---- */
 #app { position: fixed; inset: 0; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto minmax(0, 1fr) auto auto; padding: calc(var(--safe-t) + 10px) 14px calc(var(--safe-b) + 14px); gap: 0; }
 #top { position: relative; height: 44px; display: flex; align-items: center; justify-content: center; }
-#dots { display: flex; gap: 4px; width: min(250px, 58vw); } #dots i { flex: 1; height: 3px; border-radius: 2px; background: var(--line); transition: background .35s; }
+#dots { display: flex; gap: 4px; width: min(250px, 40vw); margin-left: 36px; } #dots i { flex: 1; height: 3px; border-radius: 2px; background: var(--line); transition: background .35s; }
 #dots i.done { background: #9aa3a8; } #dots i.on { background: var(--ink); }
 #muteBtn { position: absolute; right: 0; top: 0; }
-#head { text-align: center; padding: 6px 4px 8px; min-height: 84px; }
+#head { text-align: center; padding: 6px 4px 8px; min-height: 104px; }
 #caption { margin: 0; font-weight: 650; font-size: clamp(24px, 6.6vw, 40px); line-height: 1.08; letter-spacing: -.025em; text-wrap: balance; }
 #readout.off { visibility: hidden; height: 0; min-height: 0; margin: 0; padding: 0; overflow: hidden; }
 #formula { margin: 10px auto 0; display: flex; flex-direction: column; gap: 2px; width: fit-content; max-width: 100%; padding: 8px 16px; background: var(--ink); color: #f4efe6; border-radius: 14px; font-family: var(--mono); line-height: 1.35; }
@@ -76,6 +76,20 @@ input[type=range]::-moz-range-thumb { width: 20px; height: 20px; border-radius: 
 body.code-open #code { display: block; position: fixed; left: 14px; right: 14px; bottom: calc(var(--safe-b) + 76px); z-index: 5; box-shadow: 0 16px 50px rgba(20,32,43,.35); }
 #codeBtn.on { background: var(--ink); color: var(--paper); border-color: var(--ink); }
 
+/* ---- the Hint button and its card ---- */
+#hintBtn { position: absolute; left: 0; top: 2px; display: inline-flex; height: 40px; padding: 0 14px 0 11px; gap: 6px; font-size: 15px; border-radius: 20px; background: rgba(255,255,255,.35); }
+#hintBtn svg { width: 18px; height: 18px; }
+#hintBtn.nudge { border-color: var(--accent); color: var(--accent); animation: hintring 2.2s ease-out infinite; }
+@keyframes hintring { 0% { box-shadow: 0 0 0 0 rgba(228,87,46,.4); } 70%, 100% { box-shadow: 0 0 0 12px rgba(228,87,46,0); } }
+#hintCard { position: fixed; z-index: 7; left: 12px; right: 12px; bottom: calc(var(--safe-b) + 12px); max-width: 560px; margin: 0 auto; padding: 18px 18px 16px; background: #fffdf8; border: 1.5px solid #b9b09c; border-radius: 22px; box-shadow: 0 18px 60px rgba(20,32,43,.32); animation: cap .3s ease-out; }
+#hintCard[hidden] { display: none; }
+#hintCard .eyebrow { margin: 0 34px 6px 0; font-size: 12.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); }
+#hintText { margin: 0 0 14px; font-size: clamp(16px, 4.2vw, 18px); line-height: 1.45; color: var(--ink); user-select: text; -webkit-user-select: text; }
+#hintCard .row { display: flex; flex-wrap: wrap; gap: 10px; } #hintCard .btn { display: inline-flex; flex: 1 1 140px; height: 48px; }
+#hintCard .x { position: absolute; right: 8px; top: 8px; width: 40px; height: 40px; border: 0; background: transparent; border-radius: 50%; display: flex; align-items: center; justify-content: center; }
+#hintCard .x svg { width: 20px; height: 20px; fill: none; stroke: var(--ink); stroke-width: 2.4; stroke-linecap: round; }
+#addBtn.flash { animation: hintring 0.9s ease-out 3; border-color: var(--accent); color: var(--accent); }
+
 @media (min-width: 900px) and (orientation: landscape) {
   #bottom { flex-direction: row; align-items: flex-end; justify-content: space-between; } #tools { flex: 1; } .ctl { flex: 0 0 auto; } .ctl input { flex: none; width: 140px; }
   #app { grid-template-columns: minmax(0, 1fr) 340px; grid-template-rows: auto auto auto minmax(0, 1fr) auto; column-gap: 18px; }
@@ -86,7 +100,7 @@ body.code-open #code { display: block; position: fixed; left: 14px; right: 14px;
   .has-code #code { display: block; position: static; margin-top: 12px; box-shadow: none; }
   #codeBtn { display: none !important; }
 }
-@media (max-height: 700px) { #head { min-height: 70px; } #net { height: 92px; } }
+@media (max-height: 700px) { #head { min-height: 92px; } #net { height: 92px; } }
 
 /* ---- start + end screens ---- */
 .overlay { position: fixed; inset: 0; z-index: 10; display: flex; align-items: center; justify-content: center; padding: 28px; text-align: center; background: var(--paper); transition: opacity .6s; }

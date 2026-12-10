@@ -10,18 +10,21 @@ No build step. Serve the folder (ES modules do not load from `file://`):
 
 Tests:
 
-    node test/model.test.mjs                       # maths: 10 checks
+    node test/model.test.mjs                       # maths: 13 checks
     node test/sound.test.mjs http://localhost:8124 # renders every sound offline: audible, quiet, short
     node test/play.mjs http://localhost:8124 shots # Playwright playthrough at 4 screen sizes (needs `playwright`)
 
 ## The seven steps
 1. **A line** - drag a line onto a wave. Even the best line only scores about 60%.
 2. **A neuron** - build one, one operation at a time: multiply by a weight, add a bias, cut off the negatives. Its picture is a bend.
-3. **One neuron** - put a single neuron on top of the line. The score goes up.
-4. **Many neurons** - build a smooth curve by hand.
+3. **One neuron** - copy a dotted corner. Two guide rings show where to drag the white dot (slide) and the orange dot (pull); they snap when close.
+4. **Many neurons** - press + Neuron. Each new neuron is placed in a good spot and its amounts are re-solved by a least-squares calculation (not by learning), so about five neurons reach 75%. You can still drag any orange dot into its ring.
 5. **Inside** - the same picture is a neural network: x goes into every neuron, y is the sum of the bends plus the line. Tap a neuron to switch it off.
 6. **Learning** - press Learn and watch the computer nudge every knob (Adam on mean squared error).
 7. **Sandbox** - draw any curve, change the number of neurons, save a picture.
+
+## Hint button
+Every step has a Hint button (top left). It opens a short explanation with **Show me** (points at the thing to do) and **Do it for me** (does the step). It also gently pulses after 18 s without any input.
 
 ## The idea in one line
 `y = line(x) + bend1(x) + bend2(x) + ...`, where `bend(x) = v * neuron(x)` and `neuron(x) = max(0, w * x + b)`.
@@ -40,7 +43,8 @@ Mute is remembered. Reduced-motion is respected.
 
 ## Honest limits
 - It teaches one thing (1-D function fitting with ReLU bends). Real networks work in many dimensions; that is said, not shown.
-- The sounds are checked numerically (pitch, level, no clipping) but nobody has listened to them yet, and touch feel was not tested by a human; frame rate was measured only in headless Chromium.
+- Step 4 uses a calculation to tune the neurons; only step 6 is real learning by nudging. Tuning many neurons by hand was tried in simulation and was not a fair task.
+- The sounds are checked numerically (level, length, silence while dragging) but nobody has listened to them yet, and touch feel was not tested by a human; frame rate was measured only in headless Chromium.
 - Match score = 100 x (1 - rmse / sd(target)). It is a teaching number, not a benchmark.
 
 ## Credits
