@@ -11,24 +11,28 @@ No build step. Serve the folder (ES modules do not load from `file://`):
 Tests:
 
     node test/model.test.mjs                       # maths: 10 checks
+    node test/sound.test.mjs http://localhost:8124 # renders every sound offline: audible, not clipping, right pitch
     node test/play.mjs http://localhost:8124 shots # Playwright playthrough at 4 screen sizes (needs `playwright`)
 
-## The six steps
+## The seven steps
 1. **A line** - drag a line onto a wave. Even the best line only scores about 60%.
-2. **One bend** - add a single bend. The score goes up.
-3. **Many bends** - build a smooth curve by hand.
-4. **Inside** - the same picture is a tiny network. Tap a bend in the diagram to switch it off.
-5. **Learning** - press Learn and watch the computer nudge every bend (Adam on mean squared error).
-6. **Sandbox** - draw any curve, change the number of bends, save a picture.
+2. **A neuron** - build one, one operation at a time: multiply by a weight, add a bias, cut off the negatives. Its picture is a bend.
+3. **One neuron** - put a single neuron on top of the line. The score goes up.
+4. **Many neurons** - build a smooth curve by hand.
+5. **Inside** - the same picture is a neural network: x goes into every neuron, y is the sum of the bends plus the line. Tap a neuron to switch it off.
+6. **Learning** - press Learn and watch the computer nudge every knob (Adam on mean squared error).
+7. **Sandbox** - draw any curve, change the number of neurons, save a picture.
 
 ## The idea in one line
-`y = line(x) + bend1(x) + bend2(x) + ...`, where a bend is `v * max(0, side * (x - where))`.
-That is one ReLU neuron. A 1-N-1 ReLU network with a straight-line skip connection is exactly this sum.
+`y = line(x) + bend1(x) + bend2(x) + ...`, where `bend(x) = v * neuron(x)` and `neuron(x) = max(0, w * x + b)`.
+That is one ReLU neuron: multiply, add, cut off the negatives. A 1-N-1 ReLU network with a straight-line skip connection is exactly this sum.
+(Here w is fixed to +1 or -1 and v sets how steep the bend is, which draws the same family of curves.)
 
 ## Files
 - `src/model.js` - the maths (model, scoring, training). No DOM, unit tested.
 - `src/plot.js`, `src/net.js` - the curve view and the network diagram (canvas 2D).
-- `src/main.js` - scenes and input. `src/sound.js` - synthesised WebAudio sounds, no audio files.
+- `src/main.js` - scenes and input.
+- `src/sound.js` - synthesised WebAudio, no audio files: plucked string (Karplus-Strong), marimba-like mallet, wooden tick, a bowed tone that follows your finger, a small room reverb.
 
 ## Input and accessibility
 Pointer events (mouse, touch, pen). Keyboard fallback: click the plot, `[` / `]` pick a handle, arrow keys move it.
@@ -36,7 +40,7 @@ Mute is remembered. Reduced-motion is respected.
 
 ## Honest limits
 - It teaches one thing (1-D function fitting with ReLU bends). Real networks work in many dimensions; that is said, not shown.
-- Sound and touch feel were not tested by a human; frame rate was measured only in headless Chromium.
+- The sounds are checked numerically (pitch, level, no clipping) but nobody has listened to them yet, and touch feel was not tested by a human; frame rate was measured only in headless Chromium.
 - Match score = 100 x (1 - rmse / sd(target)). It is a teaching number, not a benchmark.
 
 ## Credits

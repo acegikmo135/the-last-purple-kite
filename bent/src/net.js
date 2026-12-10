@@ -52,7 +52,7 @@ export class Net {
         g.beginPath(); g.moveTo(n.x - s * k, flatY); g.lineTo(n.x, flatY); g.lineTo(n.x + s * k, endY); g.stroke();
       }
     }
-    g.fillStyle = COL.muted; g.font = FONT; g.textAlign = 'center'; g.fillText(N + (N === 1 ? ' bend' : ' bends'), W / 2, H - 2);
+    g.fillStyle = COL.muted; g.font = FONT; g.textAlign = 'center'; g.fillText(N + (N === 1 ? ' neuron' : ' neurons'), W / 2, H - 2);
   }
 
   // scene 2: what is "a bend"?  max(0, x): flat, then a slope
@@ -63,6 +63,6 @@ export class Net {
     g.strokeStyle = COL.accent; g.lineWidth = 4; g.lineCap = 'round'; g.lineJoin = 'round'; g.beginPath(); g.moveTo(x0, y0); g.lineTo(mx, y0); g.lineTo(x1, y1); g.stroke();
     g.fillStyle = '#fff'; g.strokeStyle = COL.ink; g.lineWidth = 2.5; g.beginPath(); g.arc(mx, y0, 8, 0, TAU); g.fill(); g.stroke();
     g.fillStyle = COL.ink; g.font = '600 14px "Bricolage Grotesque", system-ui, sans-serif'; g.textAlign = 'left'; g.fillText('flat', x0 + 6, y0 - 10); g.textAlign = 'right'; g.fillText('slope', x1 - 4, y1 + 22);
-    g.fillStyle = COL.muted; g.textAlign = 'center'; g.fillText('one bend = max(0, x)', W / 2, H - 4);
+    g.fillStyle = COL.muted; g.textAlign = 'center'; g.fillText('a neuron\u2019s picture: flat, then a slope', W / 2, H - 4);
   }
 }

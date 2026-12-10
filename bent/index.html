@@ -20,6 +20,7 @@
   <div id="head">
     <h1 id="caption"></h1>
     <p id="hint"></p>
+    <p id="formula" hidden aria-live="off"></p>
   </div>
 
   <div id="readout" aria-hidden="true">
@@ -44,13 +45,15 @@
   <div id="bottom">
     <div id="tools">
       <button id="bestBtn" class="btn ghost"><span>Show the best line</span></button>
-      <button id="addBtn" class="btn ghost"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>Bend</span></button>
+      <button id="addBtn" class="btn ghost"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>Neuron</span></button>
       <button id="flipBtn" class="btn ghost"><span>Flip side</span></button>
       <button id="delBtn" class="btn ghost"><span>Remove</span></button>
       <button id="buildBtn" class="btn ghost"><span>Build it up</span></button>
       <button id="learnBtn" class="btn solid"><span>Learn</span></button>
       <button id="resetBtn" class="btn ghost"><span>Start over</span></button>
-      <label id="bendsCtl" class="ctl"><span class="lab">Bends <b id="bendsVal">6</b></span><input id="bendsRange" type="range" min="1" max="30" value="6" aria-label="Number of bends"></label>
+      <label id="bendsCtl" class="ctl"><span class="lab">Neurons <b id="bendsVal">6</b></span><input id="bendsRange" type="range" min="1" max="30" value="6" aria-label="Number of neurons"></label>
+      <label id="wCtl" class="ctl"><span class="lab">Weight w <b id="wVal">1.0</b></span><input id="wRange" type="range" min="-2" max="2" step="0.05" value="1" aria-label="Weight w: how steep and which way the line tilts"></label>
+      <label id="bCtl" class="ctl"><span class="lab">Bias b <b id="bVal">0.0</b></span><input id="bRange" type="range" min="-1" max="1" step="0.05" value="0" aria-label="Bias b: slides the line up or down"></label>
       <button id="zigBtn" class="btn ghost"><span>Zigzag</span></button>
       <button id="randBtn" class="btn ghost"><span>Surprise me</span></button>
       <button id="saveBtn" class="btn ghost"><span>Save picture</span></button>
@@ -64,8 +67,8 @@
 
 <div id="end" class="overlay" hidden>
   <div class="content">
-    <p class="big">Real networks do this with billions of bends, in many more dimensions.</p>
-    <p class="note">Same idea. Much bigger. And nobody sets the bends by hand.</p>
+    <p class="big">A real network is this, only much bigger.</p>
+    <p class="note">Millions of neurons instead of eight, and many inputs instead of one. Each neuron still does the same three things: multiply, add, cut off the negatives. And nobody sets the bends by hand.</p>
     <div class="actions">
       <button id="againBtn" class="btn primary"><span>Play again</span></button>
       <button id="sandBtn" class="btn ghost"><span>Back to the sandbox</span></button>
@@ -77,9 +80,9 @@
   <div class="content">
     <p class="eyebrow">A small explorable</p>
     <h1>A neural network<br>is just <em>bent lines</em></h1>
-    <p class="note">Try to copy a curve with a straight line. Then add bends. Then watch a computer learn.</p>
+    <p class="note">It sounds like magic. It is not. Build one yourself, one small piece at a time, and see exactly how it works.</p>
     <button id="startBtn" class="btn primary big"><span>Start</span></button>
-    <p class="hint">No maths needed. Takes about five minutes.</p>
+    <p class="hint">No maths needed. About five minutes.</p>
   </div>
 </div>
 

@@ -39,6 +39,24 @@ export class Plot {
     if (s.model && s.handles) this._handles(s);
   }
 
+  // scene 2: the neuron machine. The curve is what the neuron does to every number x; the dot is one number going through it.
+  drawNeuron(s) {
+    const { g, dpr, W, H } = this; g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H); this._grid();
+    const { step, w, b, x: px } = s, F = [x => x, x => w * x, x => w * x + b, x => Math.max(0, w * x + b)][step], before = [null, x => x, x => w * x, x => w * x + b][step];
+    const xs = []; for (let i = 0; i <= 200; i++) xs.push(-1 + (2 * i) / 200); if (step === 3 && w !== 0) { const k = -b / w; if (k > -1 && k < 1) xs.push(k); } xs.sort((a, c) => a - c);
+    g.save(); g.beginPath(); g.rect(this.X(-1) - 4, this.Y(YMAX), this.X(1) - this.X(-1) + 8, this.Y(-YMAX) - this.Y(YMAX)); g.clip(); g.lineJoin = 'round'; g.lineCap = 'round';
+    if (before) { this._path(xs, before); g.strokeStyle = COL.muted; g.globalAlpha = 0.5; g.lineWidth = 2; g.setLineDash([3, 6]); g.stroke(); g.setLineDash([]); g.globalAlpha = 1; }
+    if (step === 3) { g.strokeStyle = COL.ink; g.lineWidth = 2.5; g.beginPath(); g.moveTo(this.X(-1), this.Y(0)); g.lineTo(this.X(1), this.Y(0)); g.stroke(); }
+    this._path(xs, F); g.strokeStyle = step === 3 ? COL.accent : COL.ink; g.lineWidth = 5; g.stroke();
+    const out = F(px), v = w * px + b;
+    g.setLineDash([3, 5]); g.strokeStyle = COL.ink; g.lineWidth = 1.5; g.beginPath(); g.moveTo(this.X(px), this.Y(0)); g.lineTo(this.X(px), this.Y(Math.max(-YMAX, Math.min(YMAX, out)))); g.stroke(); g.setLineDash([]);
+    if (step === 3 && v < 0) { g.strokeStyle = COL.accent; g.globalAlpha = 0.6; g.lineWidth = 2; g.beginPath(); g.moveTo(this.X(px), this.Y(Math.max(-YMAX, v))); g.lineTo(this.X(px), this.Y(0)); g.stroke(); g.globalAlpha = 1; }   // the part that gets cut off
+    g.fillStyle = COL.ink; g.strokeStyle = '#fff'; g.lineWidth = 3; g.beginPath(); g.arc(this.X(px), this.Y(0), 7, 0, TAU); g.fill(); g.stroke();                                              // the number going in
+    g.fillStyle = COL.accent; g.beginPath(); g.arc(this.X(px), this.Y(Math.max(-YMAX, Math.min(YMAX, out))), 10, 0, TAU); g.fill(); g.stroke();                                             // the number coming out
+    g.restore();
+    g.fillStyle = COL.muted; g.font = '600 13px "Bricolage Grotesque", system-ui, sans-serif'; g.textAlign = 'right'; g.fillText('in', this.X(1), this.Y(0) + 16); g.textAlign = 'left'; g.fillText('out', this.X(0) + 7, this.Y(YMAX) + 12);
+  }
+
   _grid() {
     const { g } = this; g.strokeStyle = COL.grid; g.lineWidth = 1;
     for (const y of [-1, -0.5, 0.5, 1]) { g.beginPath(); g.moveTo(this.X(-1), this.Y(y)); g.lineTo(this.X(1), this.Y(y)); g.stroke(); }

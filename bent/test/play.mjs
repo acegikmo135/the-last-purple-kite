@@ -27,8 +27,12 @@ for (const [name, w, h, touch] of sizes) {
   let b = await box(); assert.equal(await sceneNow(), 0);
   for (let k = 0; k < 4; k++) { const l = await p.evaluate(() => window.__bent.S.model.lineEnds()); await dragTo(await pt(b, -1, l[0]), await pt(b, -1, k % 2 ? 0.5 : -0.3)); }
   await shot('1-line'); await next();
+  // 2. the neuron machine: multiply, add, cut. Each step is gated on actually moving a slider.
+  assert.equal(await sceneNow(), 1); const setR = (id, v) => p.evaluate(([id, v]) => { const r = document.getElementById(id); r.value = v; r.dispatchEvent(new Event('input', { bubbles: true })); }, [id, v]);
+  await next(); await setR('wRange', 1.6); await shot('2a-multiply'); await next(); await setR('bRange', -0.3); await shot('2b-add'); await next(); await setR('bRange', -0.4); await shot('2c-cut');
+  assert.ok(await p.evaluate(() => document.getElementById('formula').textContent.includes('max(0')), 'the formula should show the cut'); await next();
   // 2. one bend: add, drag its arm, match must go up
-  assert.equal(await sceneNow(), 1); b = await box(); const before = await score();
+  assert.equal(await sceneNow(), 2); b = await box(); const before = await score();
   await p.click('#addBtn', { force: true }); await wait(300);
   const tip = await p.evaluate(() => { const { plot, S } = window.__bent; return plot.handles(S.model, { lineHandles: false, bendHandles: true, sel: S.sel }).find(h => h.kind === 'tip'); });
   assert.ok(tip, 'tip handle should exist after adding a bend');
@@ -37,21 +41,21 @@ for (const [name, w, h, touch] of sizes) {
   await shot('2-onebend');
   await p.evaluate(() => { const { S } = window.__bent; S.time = 61; }); await wait(300); await next();
   // 3. more bends: add four, drag one hinge sideways, then jump to a good model through the app state
-  assert.equal(await sceneNow(), 2);
+  assert.equal(await sceneNow(), 3);
   for (let k = 0; k < 4; k++) { await p.click('#addBtn', { force: true }); await wait(200); }
   const hinge = await p.evaluate(() => { const { plot, S } = window.__bent; const h = plot.handles(S.model, { lineHandles: false, bendHandles: true, sel: -1 }).filter(q => q.kind === 'hinge'); return { h: h[1], p: S.model.ns[h[1].i].p }; });
   b = await box(); await dragTo(await pt(b, hinge.h.x, hinge.h.y), await pt(b, hinge.h.x + 0.2, hinge.h.y)); const moved = await p.evaluate(i => window.__bent.S.model.ns[i].p, hinge.h.i); assert.ok(Math.abs(moved - hinge.p) > 0.05, 'hinge should slide');
   await shot('3-many');
   await p.evaluate(() => { const { S } = window.__bent; S.time = 56; }); await wait(300); await next();
   // 4. inside: tap two bends in the network picture
-  assert.equal(await sceneNow(), 3); const nb = await p.$eval('#net', el => { const r = el.getBoundingClientRect(); return { x: r.x, y: r.y }; });
+  assert.equal(await sceneNow(), 4); const nb = await p.$eval('#net', el => { const r = el.getBoundingClientRect(); return { x: r.x, y: r.y }; });
   const nodes = await p.evaluate(() => window.__bent.net.nodes.slice(0, 2).map(n => ({ x: n.x, y: n.y })));
   for (const n of nodes) { await p.mouse.click(nb.x + n.x, nb.y + n.y); await wait(250); }
   assert.ok(await p.evaluate(() => window.__bent.S.model.ns.some(n => n.off)), 'tapping a bend should switch it off'); await shot('4-inside'); await next();
   // 5. learn
-  assert.equal(await sceneNow(), 4); await p.click('#learnBtn', { force: true }); await wait(1500); await shot('5-learning'); await next();
+  assert.equal(await sceneNow(), 5); await p.click('#learnBtn', { force: true }); await wait(1500); await shot('5-learning'); await next();
   // 6. sandbox: draw a curve with the pointer, change bends
-  assert.equal(await sceneNow(), 5); b = await box(); const stroke = [];
+  assert.equal(await sceneNow(), 6); b = await box(); const stroke = [];
   for (let i = 0; i <= 30; i++) { const x = -0.95 + (1.9 * i) / 30; stroke.push(await pt(b, x, 0.6 * Math.sin(7 * x))); }
   await p.mouse.move(stroke[0].x, stroke[0].y); await p.mouse.down(); for (const q of stroke) await p.mouse.move(q.x, q.y); await p.mouse.up(); await wait(2500);
   assert.ok(await score() > 60, 'it should learn the drawn curve'); await shot('6-sandbox');
