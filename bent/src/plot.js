@@ -1,0 +1,104 @@
+// ---------------------------------------------------------------------------
+// plot.js - draws the chart: the curve to copy, your curve, and the handles you drag.
+// Data space: x from -1 to 1, y from -1.25 to 1.25.
+// ---------------------------------------------------------------------------
+const TAU = Math.PI * 2;
+export const COL = { ink: '#14202b', accent: '#e4572e', good: '#1f9e8f', band: '#ddd4c0', grid: '#e9e2d2', muted: '#5d6872' };
+export const YMAX = 1.25;
+
+export class Plot {
+  constructor(canvas) { this.c = canvas; this.g = canvas.getContext('2d'); this.W = 0; this.H = 0; this.dpr = 1; this.pad = { l: 30, r: 30, t: 20, b: 20 }; }
+  resize() {
+    const r = this.c.getBoundingClientRect(); this.dpr = Math.min(window.devicePixelRatio || 1, 2); this.W = r.width; this.H = r.height;
+    this.c.width = Math.round(r.width * this.dpr); this.c.height = Math.round(r.height * this.dpr);
+  }
+  X(x) { return this.pad.l + ((x + 1) / 2) * (this.W - this.pad.l - this.pad.r); }
+  Y(y) { return this.pad.t + ((YMAX - y) / (2 * YMAX)) * (this.H - this.pad.t - this.pad.b); }
+  ix(px) { return ((px - this.pad.l) / (this.W - this.pad.l - this.pad.r)) * 2 - 1; }
+  iy(py) { return YMAX - ((py - this.pad.t) / (this.H - this.pad.t - this.pad.b)) * 2 * YMAX; }
+
+  // where the draggable things are (data space). used both for drawing and for touch hit-testing.
+  handles(model, o) {
+    const hs = [];
+    if (o.lineHandles) { const [yl, yr] = model.lineEnds(); hs.push({ kind: 'line', i: 0, x: -1, y: yl }, { kind: 'line', i: 1, x: 1, y: yr }); }
+    if (o.bendHandles) {
+      model.ns.forEach((n, i) => { if (!n.off) hs.push({ kind: 'hinge', i, x: n.p, y: model.f(n.p) }); });
+      const n = model.ns[o.sel];
+      if (n && !n.off) { const room = n.s > 0 ? 1 - n.p : n.p + 1, d = Math.min(0.4, Math.max(0.12, room)), tx = n.p + n.s * d; hs.push({ kind: 'tip', i: o.sel, x: tx, y: model.f(tx), d }); }
+    }
+    return hs;
+  }
+
+  draw(s) {
+    const { g, dpr, W, H } = this; g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
+    this._grid();
+    if (s.prob) this._target(s.prob);
+    if (s.model && s.prob) this._gap(s.model, s.prob);
+    if (s.model) this._curve(s.model, s.good);
+    if (s.stroke && s.stroke.length > 1) this._stroke(s.stroke);
+    if (s.model && s.handles) this._handles(s);
+  }
+
+  _grid() {
+    const { g } = this; g.strokeStyle = COL.grid; g.lineWidth = 1;
+    for (const y of [-1, -0.5, 0.5, 1]) { g.beginPath(); g.moveTo(this.X(-1), this.Y(y)); g.lineTo(this.X(1), this.Y(y)); g.stroke(); }
+    for (const x of [-1, -0.5, 0.5, 1]) { g.beginPath(); g.moveTo(this.X(x), this.Y(-YMAX)); g.lineTo(this.X(x), this.Y(YMAX)); g.stroke(); }
+    g.strokeStyle = '#d3c9b2'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(this.X(-1), this.Y(0)); g.lineTo(this.X(1), this.Y(0)); g.moveTo(this.X(0), this.Y(-YMAX)); g.lineTo(this.X(0), this.Y(YMAX)); g.stroke();
+  }
+  _path(xs, fn) { const { g } = this; g.beginPath(); xs.forEach((x, i) => { const px = this.X(x), py = this.Y(fn(x, i)); i ? g.lineTo(px, py) : g.moveTo(px, py); }); }
+
+  // the curve to copy: a wide pale "road" with a thin dark centre line
+  _target(prob) {
+    const { g } = this; g.lineJoin = 'round'; g.lineCap = 'round';
+    this._path(prob.xs, (x, i) => prob.ts[i]); g.strokeStyle = COL.band; g.lineWidth = 16; g.stroke();
+    this._path(prob.xs, (x, i) => prob.ts[i]); g.strokeStyle = COL.ink; g.lineWidth = 2; g.setLineDash([2, 6]); g.stroke(); g.setLineDash([]);
+  }
+  // the gap between your curve and the target, shaded: this is what "error" looks like
+  _gap(model, prob) {
+    const { g } = this, n = prob.xs.length; g.beginPath();
+    for (let i = 0; i < n; i++) { const px = this.X(prob.xs[i]), py = this.Y(model.f(prob.xs[i])); i ? g.lineTo(px, py) : g.moveTo(px, py); }
+    for (let i = n - 1; i >= 0; i--) g.lineTo(this.X(prob.xs[i]), this.Y(prob.ts[i]));
+    g.closePath(); g.fillStyle = 'rgba(228,87,46,0.16)'; g.fill();
+  }
+  _curve(model, good) {
+    const { g } = this, xs = []; for (let i = 0; i <= 160; i++) xs.push(-1 + (2 * i) / 160);
+    // add the exact kink positions so corners stay sharp
+    for (const n of model.ns) if (!n.off) xs.push(n.p); xs.sort((a, b) => a - b);
+    g.lineJoin = 'round'; g.lineCap = 'round'; this._path(xs, x => model.f(x)); g.strokeStyle = good ? COL.good : COL.accent; g.lineWidth = 4.5; g.stroke();
+  }
+  _stroke(pts) {
+    const { g } = this; g.beginPath(); pts.forEach((q, i) => { const px = this.X(q.x), py = this.Y(q.y); i ? g.lineTo(px, py) : g.moveTo(px, py); });
+    g.strokeStyle = COL.ink; g.lineWidth = 3; g.lineJoin = 'round'; g.lineCap = 'round'; g.stroke();
+  }
+
+  _handles(s) {
+    const { g } = this, hs = this.handles(s.model, s), t = s.time || 0;
+    for (const h of hs) {
+      const px = this.X(h.x), py = this.Y(h.y);
+      if (h.kind === 'tip') {                                         // the arm you pull to change how much it bends
+        const hn = s.model.ns[h.i], hx = this.X(hn.p), hy = this.Y(s.model.f(hn.p));
+        g.setLineDash([3, 5]); g.strokeStyle = COL.ink; g.lineWidth = 1.5; g.beginPath(); g.moveTo(hx, hy); g.lineTo(px, py); g.stroke(); g.setLineDash([]);
+        g.fillStyle = COL.accent; g.strokeStyle = '#fff'; g.lineWidth = 3; g.beginPath(); g.arc(px, py, 13, 0, TAU); g.fill(); g.stroke();
+        g.strokeStyle = '#fff'; g.lineWidth = 2; g.lineCap = 'round'; g.beginPath(); g.moveTo(px, py - 5); g.lineTo(px, py + 5); g.moveTo(px - 3, py - 2.5); g.lineTo(px, py - 5.5); g.lineTo(px + 3, py - 2.5); g.moveTo(px - 3, py + 2.5); g.lineTo(px, py + 5.5); g.lineTo(px + 3, py + 2.5); g.stroke();
+      } else if (h.kind === 'hinge') {                                // where the bend sits
+        const sel = h.i === s.sel, n = s.model.ns[h.i];
+        g.fillStyle = '#fff'; g.strokeStyle = COL.ink; g.lineWidth = sel ? 3.5 : 2.5; g.beginPath(); g.arc(px, py, sel ? 11 : 8.5, 0, TAU); g.fill(); g.stroke();
+        g.strokeStyle = COL.ink; g.lineWidth = 2; g.lineCap = 'round'; g.beginPath(); const a = n.s * 4; g.moveTo(px - a * 0.3, py - 3.5); g.lineTo(px + a * 0.7, py); g.lineTo(px - a * 0.3, py + 3.5); g.stroke();   // little arrow = which side bends
+      } else {                                                         // the two ends of the straight line
+        const pulse = s.pulse ? 1 + 0.18 * Math.sin(t * 5) : 1;
+        g.fillStyle = COL.ink; g.strokeStyle = '#fff'; g.lineWidth = 3; g.beginPath(); g.arc(px, py, 13 * pulse, 0, TAU); g.fill(); g.stroke();
+        g.strokeStyle = '#fff'; g.lineWidth = 2; g.lineCap = 'round'; g.beginPath(); g.moveTo(px, py - 5); g.lineTo(px, py + 5); g.stroke();
+      }
+    }
+  }
+}
+
+// small helper: a sparkline of the match score while the computer learns
+export function drawSpark(canvas, hist, good) {
+  const g = canvas.getContext('2d'), dpr = Math.min(window.devicePixelRatio || 1, 2), w = 120, h = 34;
+  if (canvas.width !== w * dpr) { canvas.width = w * dpr; canvas.height = h * dpr; canvas.style.width = w + 'px'; canvas.style.height = h + 'px'; }
+  g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
+  if (hist.length < 2) return;
+  g.beginPath(); hist.forEach((v, i) => { const x = (i / (hist.length - 1)) * (w - 2) + 1, y = h - 2 - (v / 100) * (h - 4); i ? g.lineTo(x, y) : g.moveTo(x, y); });
+  g.strokeStyle = good ? COL.good : COL.accent; g.lineWidth = 2; g.lineJoin = 'round'; g.stroke();
+}

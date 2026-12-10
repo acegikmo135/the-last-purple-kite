@@ -1,0 +1,99 @@
+/* A Neural Network Is Just Bent Lines - look and feel.
+   Warm paper, dark ink, ONE accent (orange = your curve). Teal only means "good / done". */
+@font-face { font-family: "Bricolage Grotesque"; src: url("vendor/fonts/bricolage.woff2") format("woff2"); font-weight: 200 800; font-display: swap; }
+
+:root {
+  --paper: #f4efe6; --paper2: #ece5d6; --ink: #14202b; --muted: #5d6872; --line: #d8cfbb;
+  --accent: #e4572e; --good: #1f9e8f; --band: #ddd4c0;
+  --safe-b: env(safe-area-inset-bottom, 0px); --safe-t: env(safe-area-inset-top, 0px);
+  --font: "Bricolage Grotesque", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: var(--paper); color: var(--ink); font-family: var(--font); font-weight: 500; overscroll-behavior: none; -webkit-font-smoothing: antialiased; user-select: none; -webkit-user-select: none; }
+button, input { font: inherit; color: inherit; } button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* ---- page grid: caption on top, the chart in the middle, buttons at the bottom ---- */
+#app { position: fixed; inset: 0; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto minmax(0, 1fr) auto auto; padding: calc(var(--safe-t) + 10px) 14px calc(var(--safe-b) + 14px); gap: 0; }
+#top { position: relative; height: 44px; display: flex; align-items: center; justify-content: center; }
+#dots { display: flex; gap: 4px; width: min(250px, 58vw); } #dots i { flex: 1; height: 3px; border-radius: 2px; background: var(--line); transition: background .35s; }
+#dots i.done { background: #9aa3a8; } #dots i.on { background: var(--ink); }
+#muteBtn { position: absolute; right: 0; top: 0; }
+#head { text-align: center; padding: 6px 4px 8px; min-height: 84px; }
+#caption { margin: 0; font-weight: 650; font-size: clamp(24px, 6.6vw, 40px); line-height: 1.08; letter-spacing: -.025em; text-wrap: balance; }
+#hint { margin: 8px 0 0; min-height: 22px; font-size: clamp(15px, 4vw, 17px); color: var(--muted); }
+#stage { position: relative; min-height: 0; border-radius: 22px; background: #fbf8f1; border: 1px solid var(--line); overflow: hidden; }
+#plot { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; display: block; outline-offset: -3px; }
+#side { display: none; }
+#bottom { display: flex; flex-direction: column; align-items: stretch; gap: 10px; padding-top: 12px; }
+#tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; min-width: 0; }
+#nextBtn { align-self: flex-end; }
+
+/* ---- readout: one slim row above the chart ---- */
+#readout { display: none; align-items: center; gap: 12px; height: 44px; padding: 0 6px 6px; pointer-events: none; }
+#readout .lab { font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+#readout .num { font-size: 30px; line-height: 1; font-weight: 700; letter-spacing: -.03em; font-variant-numeric: tabular-nums; min-width: 2.7ch; } #readout .num small { font-size: 16px; margin-left: 1px; color: var(--muted); }
+#readout .bar { flex: 1; max-width: 260px; height: 6px; border-radius: 3px; background: var(--band); overflow: hidden; } #readout .bar i { display: block; height: 100%; width: 0; background: var(--accent); border-radius: 3px; transition: width .15s, background .3s; }
+#readout.good .bar i { background: var(--good); } #readout.good .num { color: var(--good); }
+#spark { display: none; width: 96px; height: 28px; } #count { margin-left: auto; font-size: 14px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+#drawHint { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); padding: 6px 14px; border-radius: 16px; background: rgba(251,248,241,.92); border: 1px solid var(--line); font-size: 14px; color: var(--muted); pointer-events: none; display: none; white-space: nowrap; }
+
+/* ---- buttons ---- */
+.btn { display: none; align-items: center; justify-content: center; gap: 8px; height: 46px; padding: 0 18px; border-radius: 23px; border: 1.5px solid var(--ink); background: transparent; color: var(--ink); font-size: 16px; font-weight: 600; letter-spacing: -.005em; white-space: nowrap; transition: transform .12s, background .2s, color .2s, opacity .2s; }
+.btn svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.btn:active { transform: scale(.96); }
+.btn.ghost { border-color: #b9b09c; } .btn.ghost:active { background: var(--paper2); }
+.btn.solid { background: var(--accent); border-color: var(--accent); color: #fff; }
+.btn.primary { background: var(--ink); color: var(--paper); border-color: var(--ink); height: 50px; padding: 0 24px; font-size: 17px; border-radius: 25px; margin-left: auto; }
+.btn.primary.pulse { animation: ring 2.4s ease-out infinite; }
+.btn.big { height: 58px; padding: 0 40px; font-size: 19px; border-radius: 29px; }
+.btn.icon { width: 44px; height: 44px; padding: 0; border-radius: 50%; display: flex; border-color: transparent; } .btn.icon svg { width: 22px; height: 22px; }
+.btn[disabled] { opacity: .38; pointer-events: none; }
+@media (hover: hover) { .btn.ghost:hover { background: var(--paper2); } .btn.primary:hover { background: #26384a; } }
+@keyframes ring { 0% { box-shadow: 0 0 0 0 rgba(20,32,43,.35); } 70%, 100% { box-shadow: 0 0 0 14px rgba(20,32,43,0); } }
+.ctl { display: none; align-items: center; gap: 10px; height: 46px; padding: 0 14px; border: 1.5px solid #b9b09c; border-radius: 23px; font-size: 16px; font-weight: 600; }
+.ctl { flex: 1 1 100%; } .ctl input { flex: 1; width: auto; min-width: 0; } .ctl .lab { white-space: nowrap; } .ctl b { font-variant-numeric: tabular-nums; display: inline-block; min-width: 1.4em; }
+input[type=range] { -webkit-appearance: none; appearance: none; width: 118px; height: 30px; background:
+    linear-gradient(var(--accent), var(--accent)) 0 50% / var(--p, 0%) 4px no-repeat,
+    linear-gradient(var(--band), var(--band)) 0 50% / 100% 4px no-repeat; border-radius: 2px; }
+input[type=range]::-webkit-slider-runnable-track { height: 30px; background: transparent; } input[type=range]::-moz-range-track { height: 30px; background: transparent; }
+input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 24px; height: 24px; margin-top: 3px; border-radius: 50%; background: #fff; border: 2px solid var(--ink); }
+input[type=range]::-moz-range-thumb { width: 20px; height: 20px; border-radius: 50%; background: #fff; border: 2px solid var(--ink); }
+
+/* ---- side panel: the network picture + the code. A strip on phones, a column on wide screens ---- */
+.has-net #side { display: block; margin-top: 10px; }
+#net { width: 100%; height: 118px; display: block; background: #fbf8f1; border: 1px solid var(--line); border-radius: 18px; touch-action: manipulation; }
+#netNote { margin: 6px 4px 0; font-size: 14px; color: var(--muted); text-align: center; min-height: 20px; }
+#code { margin: 0; display: none; font-family: var(--mono); font-size: 13px; line-height: 1.55; background: var(--ink); color: #e9e4d8; border-radius: 16px; padding: 14px 16px; white-space: pre-wrap; user-select: text; -webkit-user-select: text; }
+#code .c { color: #8a959e; } #code .k { color: #ffb08f; } #code .n { color: #7fd8c9; font-weight: 600; } #code .hl { background: rgba(255,255,255,.12); border-radius: 4px; padding: 0 3px; }
+body.code-open #code { display: block; position: fixed; left: 14px; right: 14px; bottom: calc(var(--safe-b) + 76px); z-index: 5; box-shadow: 0 16px 50px rgba(20,32,43,.35); }
+#codeBtn.on { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+
+@media (min-width: 900px) and (orientation: landscape) {
+  #bottom { flex-direction: row; align-items: flex-end; justify-content: space-between; } #tools { flex: 1; } .ctl { flex: 0 0 auto; } .ctl input { flex: none; width: 140px; }
+  #app { grid-template-columns: minmax(0, 1fr) 340px; grid-template-rows: auto auto auto minmax(0, 1fr) auto; column-gap: 18px; }
+  #top { grid-column: 1 / -1; } #head, #readout, #stage, #bottom { grid-column: 1; }
+  .has-net #side { grid-column: 2; grid-row: 2 / 6; display: flex; flex-direction: column; margin-top: 0; min-height: 0; }
+  #net { height: auto; flex: 1; min-height: 200px; max-height: 420px; } #netNote { margin-top: 10px; }
+  .has-code #code { display: block; position: static; margin-top: 12px; box-shadow: none; }
+  #codeBtn { display: none !important; }
+}
+@media (max-height: 700px) { #head { min-height: 70px; } #net { height: 92px; } }
+
+/* ---- start + end screens ---- */
+.overlay { position: fixed; inset: 0; z-index: 10; display: flex; align-items: center; justify-content: center; padding: 28px; text-align: center; background: var(--paper); transition: opacity .6s; }
+.overlay[hidden] { display: none; } .overlay.gone { opacity: 0; pointer-events: none; }
+.overlay .content { max-width: 600px; display: flex; flex-direction: column; align-items: center; gap: 18px; }
+.overlay .btn { display: inline-flex; }
+.eyebrow { margin: 0; font-size: 13px; letter-spacing: .14em; text-transform: uppercase; color: var(--accent); font-weight: 700; }
+#start h1 { margin: 0; font-weight: 700; font-size: clamp(38px, 10.5vw, 76px); line-height: .98; letter-spacing: -.04em; } #start h1 em { font-style: normal; color: var(--accent); }
+.overlay .note { margin: 0; max-width: 32ch; font-size: clamp(17px, 4.4vw, 20px); line-height: 1.4; color: var(--muted); text-wrap: balance; }
+#start .btn { margin: 10px 0 0; } .overlay .hint { margin: 0; font-size: 14px; color: var(--muted); }
+#end .big { margin: 0; font-weight: 650; font-size: clamp(27px, 6.6vw, 44px); line-height: 1.1; letter-spacing: -.028em; text-wrap: balance; }
+#end .actions { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; margin-top: 12px; } #end .btn.primary { margin-left: 0; }
+
+@media (prefers-reduced-motion: reduce) { .btn.primary.pulse { animation: none; } * { transition-duration: .01s !important; } }
+
+#caption.in { animation: cap .5s ease-out; } @keyframes cap { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }

@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#f4efe6">
+<meta name="description" content="A neural network is just bent lines. Try to copy a curve with a straight line, then add bends, then let the computer learn.">
+<title>A Neural Network Is Just Bent Lines</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2314202b'/%3E%3Cpath d='M5 22h9l5-12 8 4' fill='none' stroke='%23ff7a54' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="preload" href="vendor/fonts/bricolage.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <div id="top">
+    <div id="dots" aria-hidden="true"></div>
+    <button id="muteBtn" class="btn icon ghost" aria-label="Sound on or off"></button>
+  </div>
+
+  <div id="head">
+    <h1 id="caption"></h1>
+    <p id="hint"></p>
+  </div>
+
+  <div id="readout" aria-hidden="true">
+    <span class="lab">Match</span>
+    <span class="num"><span id="matchNum">0</span><small>%</small></span>
+    <span class="bar"><i id="matchBar"></i></span>
+    <canvas id="spark" width="96" height="28"></canvas>
+    <span id="count"></span>
+  </div>
+
+  <main id="stage">
+    <canvas id="plot" tabindex="0" aria-label="A chart. A dark wavy curve is the target. Your orange curve tries to copy it. Drag the dots to bend it. Arrow keys move the chosen dot; the [ and ] keys choose another."></canvas>
+    <div id="drawHint">Draw over the chart to use your own curve</div>
+  </main>
+
+  <aside id="side">
+    <canvas id="net" aria-hidden="true"></canvas>
+    <p id="netNote"></p>
+    <pre id="code" aria-label="The code for one bend"></pre>
+  </aside>
+
+  <div id="bottom">
+    <div id="tools">
+      <button id="bestBtn" class="btn ghost"><span>Show the best line</span></button>
+      <button id="addBtn" class="btn ghost"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>Bend</span></button>
+      <button id="flipBtn" class="btn ghost"><span>Flip side</span></button>
+      <button id="delBtn" class="btn ghost"><span>Remove</span></button>
+      <button id="buildBtn" class="btn ghost"><span>Build it up</span></button>
+      <button id="learnBtn" class="btn solid"><span>Learn</span></button>
+      <button id="resetBtn" class="btn ghost"><span>Start over</span></button>
+      <label id="bendsCtl" class="ctl"><span class="lab">Bends <b id="bendsVal">6</b></span><input id="bendsRange" type="range" min="1" max="30" value="6" aria-label="Number of bends"></label>
+      <button id="zigBtn" class="btn ghost"><span>Zigzag</span></button>
+      <button id="randBtn" class="btn ghost"><span>Surprise me</span></button>
+      <button id="saveBtn" class="btn ghost"><span>Save picture</span></button>
+      <button id="codeBtn" class="btn ghost"><span>&lt;/&gt; Code</span></button>
+    </div>
+    <button id="nextBtn" class="btn primary"><span class="t">Next</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+  </div>
+</div>
+
+<div id="live" class="sr" aria-live="polite"></div>
+
+<div id="end" class="overlay" hidden>
+  <div class="content">
+    <p class="big">Real networks do this with billions of bends, in many more dimensions.</p>
+    <p class="note">Same idea. Much bigger. And nobody sets the bends by hand.</p>
+    <div class="actions">
+      <button id="againBtn" class="btn primary"><span>Play again</span></button>
+      <button id="sandBtn" class="btn ghost"><span>Back to the sandbox</span></button>
+    </div>
+  </div>
+</div>
+
+<div id="start" class="overlay">
+  <div class="content">
+    <p class="eyebrow">A small explorable</p>
+    <h1>A neural network<br>is just <em>bent lines</em></h1>
+    <p class="note">Try to copy a curve with a straight line. Then add bends. Then watch a computer learn.</p>
+    <button id="startBtn" class="btn primary big"><span>Start</span></button>
+    <p class="hint">No maths needed. Takes about five minutes.</p>
+  </div>
+</div>
+
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
