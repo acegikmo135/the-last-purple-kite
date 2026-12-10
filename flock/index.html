@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0a4a86">
+<meta name="description" content="Three tiny rules make a flock. Switch them on one by one and watch fish become a living crowd.">
+<title>Three Rules Make a Flock</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="sea" aria-label="A school of fish. Touch the sea to scare them."></canvas>
+
+<div id="hud">
+  <div id="dots" aria-hidden="true"></div>
+  <button id="muteBtn" class="rbtn small" aria-label="Sound on or off"></button>
+  <div id="caption"></div>
+  <div id="bang" aria-hidden="true"></div>
+
+  <div id="info">
+    <div id="meter" aria-hidden="true"><span class="ico"></span><div class="bar"><i></i></div></div>
+    <div id="badge"></div>
+    <div id="ringDots" aria-hidden="true"></div>
+  </div>
+
+  <section id="panel" aria-label="Sandbox controls"></section>
+
+  <div id="bottom">
+    <button id="gatherBtn" class="rbtn" aria-label="Squeeze the fish together"></button>
+    <button id="switchBtn" class="switch" role="switch" aria-checked="false">
+      <span class="num"></span><span class="lbl"></span><span class="track"><i class="knob"></i></span>
+    </button>
+    <button id="nextBtn" class="rbtn big green" aria-label="Next"></button>
+  </div>
+</div>
+
+<div id="live" class="sr" aria-live="polite"></div>
+
+<div id="end" class="overlay" hidden>
+  <div class="card">
+    <p class="big">Real birds and fish follow rules like these too.</p>
+    <p class="small">A simplification!</p>
+    <button id="againBtn" class="rbtn big orange" aria-label="Play again"></button>
+  </div>
+</div>
+
+<div id="start" class="overlay">
+  <h1>Three Rules<br>Make a Flock</h1>
+  <button id="startBtn" class="rbtn huge green" aria-label="Start"></button>
+</div>
+<div id="fade"></div>
+
+<script src="vendor/gsap.min.js"></script>
+<script src="vendor/howler.min.js"></script>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
