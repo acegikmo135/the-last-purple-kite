@@ -12,11 +12,16 @@ for (const [name, w, h, touch] of sizes) {
   const p = await ctx.newPage(), errors = [];
   p.on('pageerror', e => errors.push('pageerror: ' + e.message)); p.on('console', m => { if (m.type() === 'error') errors.push('console: ' + m.text()); });
   const shot = n => p.screenshot({ path: `${out}/${name}-${n}.png` }), wait = ms => p.waitForTimeout(ms);
-  const sceneNow = () => p.evaluate(() => window.__px.S.i), visible = sel => p.$eval(sel, el => getComputedStyle(el).display !== 'none');
-  const next = async () => { await p.waitForFunction(() => getComputedStyle(document.getElementById('nextBtn')).display !== 'none', null, { timeout: 15000 }); await shot('x' + await sceneNow()); await p.click('#nextBtn'); await wait(500); };
+  const sceneNow = () => p.evaluate(() => window.__px.S.i), visible = sel => p.$eval(sel, el => { const c = getComputedStyle(el); return c.display !== 'none' && c.visibility !== 'hidden'; });
+  // layout must not move while you play: remember where everything is, compare just before Next is pressed
+  const sig = () => p.evaluate(() => [...document.querySelectorAll('#head, #stage, #bottom, #nextBtn, #box canvas, #box input, #box .sw, #box .ctl, #box .stat, #box .insp, #box .goal, #box .chan')].map(e => { const r = e.getBoundingClientRect(); return [e.id || e.className || e.tagName, Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height)]; }));
+  let L0 = null;
+  const same = async what => { const L1 = await sig(); if (L0) { assert.equal(L1.length, L0.length, what + ': same number of boxes'); L1.forEach((b, i) => { const a = L0[i]; for (let k = 1; k < 5; k++) if (!(/^(st|eq|nextBtn)$|stat|goal/.test(String(a[0])) && (k === 1 || k === 3))) assert.ok(Math.abs(a[k] - b[k]) <= 1, `${what}: ${a[0]} moved or resized (${a.slice(1)} -> ${b.slice(1)})`); }); } };
+  const next = async () => { await p.waitForFunction(() => document.getElementById('nextBtn').classList.contains('show'), null, { timeout: 15000 }); await wait(250); await same('scene ' + await sceneNow() + ' finish'); await shot('x' + await sceneNow()); await p.click('#nextBtn'); await wait(700); L0 = await sig(); };
+  const next0 = async () => { await p.waitForFunction(() => document.getElementById('nextBtn').classList.contains('show')); await same('photo finish'); };
   const fits = async what => { const bad = await p.evaluate(() => { const st = document.getElementById('stage').getBoundingClientRect(), r = []; document.querySelectorAll('#box *').forEach(e => { const b = e.getBoundingClientRect(); if (b.width && (b.bottom > st.bottom + 1 || b.top < st.top - 1 || b.right > st.right + 1 || b.left < st.left - 1) && getComputedStyle(e).position !== 'absolute') r.push(e.tagName + '#' + e.id + '.' + e.className); }); return r; }); assert.deepEqual(bad, [], `${name}: ${what}: things stick out of the stage`); };
   try {
-    await p.goto(base + '/index.html'); await wait(500); await shot('0-start'); await p.click('#startBtn'); await wait(900);
+    await p.goto(base + '/index.html'); await wait(500); await shot('0-start'); await p.click('#startBtn'); await wait(900); L0 = await sig();
 
     // 1. switches: make 5, 37, 255 by tapping the real switches
     assert.equal(await sceneNow(), 0); await fits('switches'); await shot('1-bits');
@@ -63,7 +68,7 @@ for (const [name, w, h, touch] of sizes) {
     // upload a picture of my own
     fs.writeFileSync(`${out}/t.png`, Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAFklEQVQIW2P8z8Dwn4GBgYGJAQoAHhgCAh6X4CYAAAAASUVORK5CYII=', 'base64'));
     await p.setInputFiles('#photoIn', `${out}/t.png`); await wait(400); assert.ok((await p.textContent('#caption')).includes('your picture'), 'a chosen photo is used');
-    await p.waitForFunction(() => getComputedStyle(document.getElementById('nextBtn')).display !== 'none'); await p.click('#nextBtn'); await wait(500); assert.ok(await p.evaluate(() => !document.getElementById('end').hidden), 'the end screen shows'); await shot('8-end');
+    await next0(); await p.click('#nextBtn'); await wait(500); assert.ok(await p.evaluate(() => !document.getElementById('end').hidden), 'the end screen shows'); await shot('8-end');
 
     // hint button: every scene has a hint that opens, says something and closes
     for (let i = 0; i < 7; i++) { await p.evaluate(i => { document.getElementById('end').hidden = true; window.__px.go(i); }, i); await wait(300); await p.click('#hintBtn'); await wait(200); const t = await p.textContent('#hintText'); assert.ok(t.length > 25, `scene ${i} hint: ${t}`); if (i === 2) await shot('h-grid'); if (i === 1) await shot('h-colour');

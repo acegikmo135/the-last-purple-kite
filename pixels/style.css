@@ -21,13 +21,13 @@ button, input { font: inherit; color: inherit; } button { cursor: pointer; }
 #dots { display: flex; gap: 4px; width: min(250px, 40vw); margin-left: 36px; } #dots i { flex: 1; height: 3px; border-radius: 2px; background: var(--line); transition: background .35s; }
 #dots i.done { background: #9aa3a8; } #dots i.on { background: var(--ink); }
 #muteBtn { position: absolute; right: 0; top: 0; }
-#head { text-align: center; padding: 6px 4px 8px; min-height: 104px; }
+#head { text-align: center; padding: 6px 4px 8px; }
 #caption { margin: 0; font-weight: 650; font-size: clamp(24px, 6.6vw, 40px); line-height: 1.08; letter-spacing: -.025em; text-wrap: balance; }
 #hint { margin: 8px 0 0; min-height: 22px; font-size: clamp(15px, 4vw, 17px); color: var(--muted); }
 #stage { position: relative; min-height: 0; border-radius: 22px; background: #fbf8f1; border: 1px solid var(--line); overflow: hidden; }
 #bottom { display: flex; flex-direction: column; align-items: stretch; gap: 10px; padding-top: 12px; }
 #tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; min-width: 0; }
-#nextBtn { align-self: flex-end; }
+#nextBtn { align-self: flex-end; display: inline-flex; visibility: hidden; } #nextBtn.show { visibility: visible; }
 
 /* ---- buttons ---- */
 .btn { display: none; align-items: center; justify-content: center; gap: 8px; height: 46px; padding: 0 18px; border-radius: 23px; border: 1.5px solid var(--ink); background: transparent; color: var(--ink); font-size: 16px; font-weight: 600; letter-spacing: -.005em; white-space: nowrap; transition: transform .12s, background .2s, color .2s, opacity .2s; }
@@ -84,14 +84,14 @@ input[type=range]::-moz-range-thumb { width: 20px; height: 20px; border-radius: 
 /* ---- the stage: every scene builds its own little interface inside #box ---- */
 #stage { container-type: size; }
 #box { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 10px 12px; overflow: hidden; }
-#head { min-height: 96px; } @media (max-height: 700px) { #head { min-height: 80px; } #caption { font-size: clamp(21px, 6vw, 30px); } }
-.stat { margin: 0; text-align: center; font-size: clamp(14px, 3.8vw, 16px); color: var(--muted); line-height: 1.35; max-width: 34ch; text-wrap: balance; font-variant-numeric: tabular-nums; }
+#head { height: 118px; } @media (max-height: 700px) { #head { height: 108px; } #caption { font-size: clamp(21px, 6vw, 30px); } }
+.stat { margin: 0; min-height: calc(var(--l, 1) * 1.35em);  text-align: center; font-size: clamp(14px, 3.8vw, 16px); color: var(--muted); line-height: 1.35; max-width: 40ch; text-wrap: balance; font-variant-numeric: tabular-nums; }
 .stat b { color: var(--ink); font-weight: 650; }
 .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
 canvas.px { image-rendering: pixelated; border-radius: 12px; border: 1.5px solid var(--ink); background: #fff; touch-action: none; display: block; }
 canvas.sq { width: min(100cqw - 24px, 100cqh - var(--rsv, 120px), 460px); aspect-ratio: 1; }
 .ctl { display: flex; width: 100%; max-width: 460px; flex: none; } .ctl input { flex: 1; }
-.ctl .lab { min-width: 0; } .ctl b { min-width: 0; }
+.ctl .lab { flex: none; width: 8.7em; white-space: nowrap; text-align: left; } .ctl b { min-width: 0; }
 
 /* bits: a row of eight switches */
 .sws { display: flex; gap: 4px; width: 100%; max-width: 440px; }

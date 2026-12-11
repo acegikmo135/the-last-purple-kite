@@ -13,7 +13,7 @@ const TOOLS = ['undoBtn', 'clearBtn', 'showBtn', 'lostBtn', 'changeBtn', 'playBt
 // ---- small helpers ----------------------------------------------------------------------------------------------------
 const live = t => { $('live').textContent = ''; setTimeout(() => { $('live').textContent = t; }, 30); };
 function caption(a, b = '') { const c = $('caption'); if (c.textContent !== a) { c.textContent = a; c.classList.remove('in'); void c.offsetWidth; c.classList.add('in'); } $('hint').textContent = b; live(a + '. ' + b); }
-function showNext(label = 'Next', quiet = false) { const b = $('nextBtn'); b.querySelector('.t').textContent = label; b.style.display = 'inline-flex'; b.classList.add('pulse'); if (!quiet) sound.win(); }
+function showNext(label = 'Next', quiet = false) { const b = $('nextBtn'); b.querySelector('.t').textContent = label; b.classList.add('show', 'pulse'); if (!quiet) sound.win(); }
 const paintRange = r => { r.style.setProperty('--p', ((r.value - r.min) / (r.max - r.min)) * 100 + '%'); };
 const flash = id => { $(id).classList.add('flash'); setTimeout(() => $(id).classList.remove('flash'), 2800); };
 const hot = el => { if (!el) return; el.classList.add('hot'); setTimeout(() => el.classList.remove('hot'), 2800); };
@@ -32,7 +32,7 @@ const scenes = [
     enter() {
       this.bits = Array(8).fill(0); this.goals = [5, 37, 255]; this.g = 0; this.done = false; this.lock = false;
       box.innerHTML = `<div class="sws" id="sws">${PV.map((pv, i) => `<button class="sw" data-i="${i}" aria-pressed="false" aria-label="Switch worth ${pv}"><span class="pv">${pv}</span><span class="rail"><i></i></span><span class="bv">0</span></button>`).join('')}</div>
-        <div class="sum"><span class="big" id="dec">0</span></div><p class="stat mono" id="eq">&nbsp;</p>
+        <div class="sum"><span class="big" id="dec">0</span></div><p class="stat mono" id="eq" style="--l:2">&nbsp;</p>
         <div class="row"><div class="shade" id="shade"></div><span class="goal" id="goal"></span></div>`;
       $('sws').onclick = e => { const b = e.target.closest('.sw'); if (b) this.flip(+b.dataset.i); };
       caption('A switch is on or off', 'On is 1. Off is 0. That is a bit.'); this.render(); this.setGoal();
@@ -69,7 +69,7 @@ const scenes = [
       const ch = [['R', '#e0402a'], ['G', '#2a9d4a'], ['B', '#2f6fe0']];
       box.innerHTML = `<div class="swatches"><div id="mine"><span>Yours</span></div><div id="goalc"><span id="goaln">Goal</span></div></div>` +
         ch.map(([n, c], i) => `<div class="chan"><span class="n" style="color:${c}">${n}</span><div><div class="top"><span class="byte" id="by${i}"></span><span class="dec" id="de${i}"></span></div><input type="range" id="ch${i}" min="0" max="255" value="128" style="--c:${c}" aria-label="${['Red', 'Green', 'Blue'][i]} from 0 to 255"></div></div>`).join('') +
-        `<p class="stat" id="st"></p>`;
+        `<p class="stat" id="st" style="--l:3"></p>`;
       for (let i = 0; i < 3; i++) $('ch' + i).addEventListener('input', () => { S.lastAct = performance.now(); this.v[i] = +$('ch' + i).value; this.render(); this.check(); });
       caption('A colour is three numbers', 'Red, green and blue light. Each is one byte, 0 to 255.'); this.setGoal(); this.render();
     },
@@ -93,9 +93,9 @@ const scenes = [
     enter() {
       this.g = Array.from({ length: 8 }, () => Array(8).fill(0)); this.done = false; this.digits = true; this.paint = null; S.undo = [];
       box.style.setProperty('--rsv', '70px');
-      box.innerHTML = `<div class="grid"><canvas class="px sq" id="cv" aria-label="An eight by eight grid. Tap a square to switch it between 0 and 1."></canvas><div class="side"><canvas class="px" id="goalcv"></canvas><span class="cap">Goal</span><div class="bytes" id="bytes"></div></div></div><p class="stat" id="st"></p>`;
+      box.innerHTML = `<div class="grid"><canvas class="px sq" id="cv" aria-label="An eight by eight grid. Tap a square to switch it between 0 and 1."></canvas><div class="side"><canvas class="px" id="goalcv"></canvas><span class="cap">Goal</span><div class="bytes" id="bytes"></div></div></div><p class="stat" id="st" style="--l:2"></p>`;
       const cv = $('cv'); cv.style.setProperty('--rsv', '70px'); this.fit();
-      cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); const c = this.cell(e); if (!c) return; pushUndo(this.g.map(r => r.slice())); this.paint = 1 - this.g[c.y][c.x]; this.set(c); sound.tap(); });
+      cv.addEventListener('pointerdown', e => { if (this.done) return; cv.setPointerCapture(e.pointerId); const c = this.cell(e); if (!c) return; pushUndo(this.g.map(r => r.slice())); this.paint = 1 - this.g[c.y][c.x]; this.set(c); sound.tap(); });
       cv.addEventListener('pointermove', e => { if (this.paint === null) return; const c = this.cell(e); if (c) this.set(c); });
       const up = () => { this.paint = null; }; cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
       const gc = $('goalcv'); gc.width = gc.height = 8; const g2 = gc.getContext('2d'); HEART.forEach((r, y) => r.forEach((v, x) => { g2.fillStyle = v ? '#14202b' : '#fbf8f1'; g2.fillRect(x, y, 1, 1); }));
@@ -112,9 +112,9 @@ const scenes = [
       const m = gridMatch(this.g, HEART); $('bytes').innerHTML = this.g.map(r => r.join('')).join('<br>'); $('bytes').classList.toggle('off', !this.digits);
       $('st').innerHTML = this.done ? '<b>64 bits = 8 bytes</b>. One byte for every row.' : `<b>${m} of 64</b> squares are right`;
     },
-    check() { const m = gridMatch(this.g, HEART); if (this.done || m < 64) return; this.done = true; this.digits = true; this.draw(); caption('A heart is 64 switches', 'Eight rows, eight bytes. Nothing else is stored.'); showNext(); },
+    check() { const m = gridMatch(this.g, HEART); if (this.done || m < 64) return; this.done = true; this.paint = null; this.digits = true; this.draw(); caption('A heart is 64 switches', 'Eight rows, eight bytes. Nothing else is stored.'); showNext(); },
     clear() { pushUndo(this.g.map(r => r.slice())); this.g = Array.from({ length: 8 }, () => Array(8).fill(0)); this.done = false; this.draw(); sound.off(); },
-    undo(snap) { this.g = snap; this.done = false; $('nextBtn').style.display = 'none'; this.draw(); },
+    undo(snap) { this.g = snap; this.done = false; $('nextBtn').classList.remove('show', 'pulse'); this.draw(); },
     toggleShow() { this.digits = !this.digits; this.draw(); },
     hint() {
       if (this.done) return { text: 'The heart is done. Press Next.' };
@@ -131,7 +131,7 @@ const scenes = [
       box.innerHTML = `<canvas class="px sq" id="cv" aria-label="The sunset picture drawn with the chosen number of pixels"></canvas>
         <label class="ctl"><span class="lab">Pixels <b id="pxv">4 × 4</b></span><input id="pxr" type="range" min="0" max="5" value="0" aria-label="Pixels across"></label>
         <label class="ctl"><span class="lab">Shades <b id="bv">256</b></span><input id="bits" type="range" min="1" max="8" value="8" aria-label="Bits per colour"></label>
-        <p class="stat" id="st"></p>`;
+        <p class="stat" id="st" style="--l:3"></p>`;
       $('cv').style.setProperty('--rsv', '196px');
       $('pxr').addEventListener('input', () => { S.lastAct = performance.now(); this.draw(); this.check(); }); $('bits').addEventListener('input', () => { S.lastAct = performance.now(); this.draw(); this.check(); });
       caption('More pixels, sharper picture', 'Drag Pixels to the right. Use the slider under the picture.'); this.draw();
@@ -139,8 +139,8 @@ const scenes = [
     n() { return this.sizes[+$('pxr').value]; }, bits() { return +$('bits').value; },
     draw() {
       const n = this.n(), b = this.bits(); putPixels($('cv'), sampleSunset(n, b), n); paintRange($('pxr')); paintRange($('bits'));
-      $('pxv').textContent = `${n} × ${n}`; $('bv').textContent = commas(2 ** b) + (b === 1 ? ' (on/off)' : '');
-      $('st').innerHTML = `${commas(n * n)} pixels × 3 colours × ${b} bits = <b>${fmtBytes(rawSize(n, b))}</b>` + (n >= 64 && b === 8 ? `<br>A phone photo has about 12,000,000 pixels: <b>36 MB</b>.` : '');
+      $('pxv').textContent = `${n} × ${n}`; $('bv').textContent = commas(2 ** b);
+      $('st').innerHTML = `${commas(n * n)} pixels × 3 colours × ${b} ${b === 1 ? 'bit' : 'bits'}<br>= <b>${fmtBytes(rawSize(n, b))}</b>` + (n >= 64 && b === 8 ? `<br>A phone photo: 12 million pixels = <b>36 MB</b>` : '');
     },
     check() {
       if (this.done) return;
@@ -160,7 +160,7 @@ const scenes = [
       this.n = 64; this.gray = sunsetGray(64); this.done = false; this.lost = false;
       box.innerHTML = `<div class="pair"><div><canvas class="px" id="a"></canvas><span class="cap">Original</span></div><div><canvas class="px" id="b"></canvas><span class="cap" id="bc">After squashing</span></div></div>
         <label class="ctl"><span class="lab">Throw away <b id="tv">0%</b></span><input id="th" type="range" min="0" max="99" value="0" aria-label="How much detail to throw away"></label>
-        <p class="stat" id="st"></p>`;
+        <p class="stat" id="st" style="--l:3"></p>`;
       const a = $('a'), d = new Uint8ClampedArray(64 * 64 * 4); this.gray.forEach((v, i) => { d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = v; d[i * 4 + 3] = 255; }); putPixels(a, d, 64);
       $('th').addEventListener('input', () => { S.lastAct = performance.now(); this.draw(); }); this.draw();
       caption('Now make it smaller', 'Throw away detail your eyes barely notice. Drag the slider right.');
@@ -169,7 +169,7 @@ const scenes = [
       const t = +$('th').value, r = jpegLike(this.gray, this.n, t), d = new Uint8ClampedArray(64 * 64 * 4);
       r.out.forEach((v, i) => { const x = this.lost ? clamp(128 + (v - this.gray[i]) * 4, 0, 255) : v; d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = x; d[i * 4 + 3] = 255; });
       putPixels($('b'), d, 64); paintRange($('th')); $('tv').textContent = t + '%'; this.saved = r.saved; $('bc').textContent = this.lost ? 'What was lost (×4)' : 'After squashing';
-      $('st').innerHTML = `Numbers kept: <b>${commas(r.kept)}</b> of ${commas(r.total)}<br><b>${Math.round(r.saved * 100)}% smaller</b>` + (t >= 97 ? ' and the blocks show' : '');
+      $('st').innerHTML = `Numbers kept: <b>${commas(r.kept)}</b> of ${commas(r.total)}<br><b>${Math.round(r.saved * 100)}% smaller</b>` + (t >= 97 ? '<br>The blocks start to show' : '');
       if (!this.done && r.saved >= 0.8) { this.done = true; sound.step(); caption('80% smaller, and it still looks right', 'This is how JPEG works: it keeps the big shapes and drops fine detail.'); showNext(); }
     },
     toggleLost() { this.lost = !this.lost; this.draw(); },
@@ -185,8 +185,8 @@ const scenes = [
       this.f = 0; this.playing = true; this.acc = 0; this.diff = false; this.seen = new Set(); this.done = false;
       box.innerHTML = `<canvas class="px sq" id="cv" aria-label="A small animation of a bouncing ball"></canvas>
         <label class="ctl"><span class="lab">Frame <b id="fv">1</b></span><input id="fr" type="range" min="0" max="${FRAMES - 1}" value="0" aria-label="Frame number"></label>
-        <label class="ctl"><span class="lab">Speed <b id="sv">6</b> per second</span><input id="fps" type="range" min="1" max="30" value="6" aria-label="Frames per second"></label>
-        <p class="stat" id="st"></p>`;
+        <label class="ctl"><span class="lab">Speed <b id="sv">6</b>/sec</span><input id="fps" type="range" min="1" max="30" value="6" aria-label="Frames per second"></label>
+        <p class="stat" id="st" style="--l:4"></p>`;
       $('cv').style.setProperty('--rsv', '250px'); $('fr').addEventListener('input', () => { S.lastAct = performance.now(); this.playing = false; this.f = +$('fr').value; this.setPlayLabel(); this.draw(); }); $('fps').addEventListener('input', () => { S.lastAct = performance.now(); this.draw(); });
       caption('A video is a flipbook', 'Many pictures, shown one after another. Each one is a frame.'); this.setPlayLabel(); this.draw();
     },
@@ -198,7 +198,7 @@ const scenes = [
       if (this.diff) for (let i = 0; i < cur.length; i += 4) if (cur[i] === prev[i] && cur[i + 1] === prev[i + 1] && cur[i + 2] === prev[i + 2]) { out[i] = 238; out[i + 1] = 232; out[i + 2] = 218; }
       putPixels($('cv'), out, n); $('fr').value = f; paintRange($('fr')); paintRange($('fps')); $('fv').textContent = f + 1; $('sv').textContent = this.fps();
       const per = n * n * 3;
-      $('st').innerHTML = `${n} × ${n} × 3 = <b>${commas(per)}</b> numbers in one frame<br>At ${this.fps()} a second: <b>${fmtBytes(per * this.fps())}</b> every second<br>HD at 60 a second: <b>${fmtBytes(1920 * 1080 * 3 * 60)}</b> every second` + (this.diff ? `<br>Changed since the last frame: <b>${changed}</b> of ${commas(n * n)}` : '');
+      $('st').innerHTML = `One frame: ${n} × ${n} × 3 = <b>${commas(per)}</b><br>At ${this.fps()}/sec: <b>${fmtBytes(per * this.fps())}</b> every second<br>HD at 60/sec: <b>${fmtBytes(1920 * 1080 * 3 * 60)}</b> every second` + (this.diff ? `<br>Changed: <b>${changed}</b> of ${commas(n * n)} pixels` : '');
       if (this.diff && !this.done) { this.seen.add(f); if (this.seen.size >= 4) { this.done = true; caption('Store only what changed', 'Most pixels repeat. Video files skip them. That is how an hour of film fits on a phone.'); showNext(); } }
     },
     toggleChange() { this.diff = !this.diff; $('changeBtn').setAttribute('aria-pressed', this.diff); this.seen.clear(); if (this.diff) caption('Only the coloured pixels changed', 'Watch the frames. Everything pale is the same as before.'); this.draw(); },
@@ -245,7 +245,7 @@ const sc = () => scenes[S.i];
 // ---- moving between scenes ----------------------------------------------------------------------------------------------
 function go(i) {
   if (S.busy) return; S.busy = true; S.tw = []; S.undo = []; S.i = i; S.time = 0; S.lastAct = performance.now(); closeHint();
-  const s = scenes[i]; box.innerHTML = ''; box.removeAttribute('style'); $('nextBtn').style.display = 'none'; $('nextBtn').classList.remove('pulse');
+  const s = scenes[i]; box.innerHTML = ''; box.removeAttribute('style'); $('nextBtn').classList.remove('show', 'pulse');
   for (const id of TOOLS) $(id).style.display = s.tools.includes(id) ? 'inline-flex' : 'none';
   $('showBtn').setAttribute('aria-pressed', 'false'); $('lostBtn').setAttribute('aria-pressed', 'false'); $('changeBtn').setAttribute('aria-pressed', 'false');
   [...$('dots').children].forEach((d, k) => { d.classList.toggle('on', k === i); d.classList.toggle('done', k < i); });
@@ -291,7 +291,7 @@ function frame(now) {
   requestAnimationFrame(frame); const dt = Math.min(0.05, (now - last) / 1000); last = now; const s = sc(); if (!s) return;
   S.time += dt; stepTweens(dt); if (s.frame) s.frame(dt);
   $('undoBtn').disabled = !S.undo.length;
-  if (hintCard.hidden && now - S.lastAct > 18000 && $('nextBtn').style.display === 'none') hintBtn.classList.add('nudge');
+  if (hintCard.hidden && now - S.lastAct > 18000 && !$('nextBtn').classList.contains('show')) hintBtn.classList.add('nudge');
 }
 requestAnimationFrame(frame);
 addEventListener('resize', () => { const s = sc(); if (s && s.fit && $('cv')) { s.fit(); s.draw(); } });
