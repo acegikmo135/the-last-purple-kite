@@ -1,52 +1,87 @@
-# A neural network is just bent lines
+# A Neural Network Is Just Bent Lines
 
-A short, hands-on explorable. You try to copy a curve with a straight line, then with bends, and end up seeing
-that a small neural network is exactly "a line plus a few bends added together" and that *learning* is nudging those bends.
+A small, hands-on web page that shows what a neural network really is: **a straight line plus a few bends added together**.
+You try to copy a wave with a straight line, then add bends, and watch the computer learn by nudging them. Works on phones.
 
-## Run it
-No build step. Serve the folder (ES modules do not load from `file://`):
+Live version: https://bent-lines.vercel.app/
 
-    python3 -m http.server 8124      # then open http://localhost:8124
+## What you do in it (7 steps)
 
-Tests:
+1. **A line** - drag a straight line onto a wave. Even the best line only matches about 60%.
+2. **A neuron** - build one piece by piece: multiply, add, cut off the negatives. Its picture is a bend.
+3. **One neuron** - drag one bend onto a dotted corner. Two guide rings show where to drag.
+4. **Many neurons** - each neuron is one corner of the curve. Add corners until the curve looks smooth. "Tune all" snaps every corner onto the target.
+5. **Inside** - the same picture drawn as a neural network. Tap a neuron to switch it off and see what it did.
+6. **Learning** - press Learn and watch the computer nudge every knob until the curve fits.
+7. **Sandbox** - draw any curve you like, pick how many neurons, and save a picture.
 
-    node test/model.test.mjs                       # maths: 14 checks
-    node test/sound.test.mjs http://localhost:8124 # renders every sound offline: audible, quiet, short
-    node test/play.mjs http://localhost:8124 shots # Playwright playthrough at 4 screen sizes (needs `playwright`)
+Every step has a **Hint** button. Steps 1, 3 and 4 also have **Undo**.
 
-## The seven steps
-1. **A line** - drag a line onto a wave. Even the best line only scores about 60%.
-2. **A neuron** - build one, one operation at a time: multiply by a weight, add a bias, cut off the negatives. Its picture is a bend.
-3. **One neuron** - copy a dotted corner. Two guide rings show where to drag the white dot (slide) and the orange dot (pull); they snap when close.
-4. **Many neurons** - every neuron is one corner of the curve. Drag the two ends, then press + Neuron and drag each new corner onto the dotted curve (green rings). Dragging a corner moves only that corner: the game solves the line and the amounts behind the scenes (a small linear system, `setVertices` in `model.js`). About five corners reach 85%. **Tune all** puts every corner on the curve at once.
-5. **Inside** - the same picture is a neural network: x goes into every neuron, y is the sum of the bends plus the line. Tap a neuron to switch it off.
-6. **Learning** - press Learn and watch the computer nudge every knob (Adam on mean squared error).
-7. **Sandbox** - draw any curve, change the number of neurons, save a picture.
+## The whole idea in one line
 
-## Hint button and Undo
-Every step has a Hint button (top left). Its text depends on what you have done so far, with **Show me** (a moving finger or a pointer) and a button that does just the next step. Steps 1, 3 and 4 also have **Undo** for every drag, add and tune. It also gently pulses after 18 s without any input.
+```
+y = line(x) + bend1(x) + bend2(x) + ...
+neuron(x) = max(0, w * x + b)      (multiply, add, cut off the negatives)
+bend(x)   = v * neuron(x)
+```
 
-## The idea in one line
-`y = line(x) + bend1(x) + bend2(x) + ...`, where `bend(x) = v * neuron(x)` and `neuron(x) = max(0, w * x + b)`.
-That is one ReLU neuron: multiply, add, cut off the negatives. A 1-N-1 ReLU network with a straight-line skip connection is exactly this sum.
-(Here w is fixed to +1 or -1 and v sets how steep the bend is, which draws the same family of curves.)
+That is exactly a small neural network with one hidden layer of ReLU neurons.
 
-## Files
-- `src/model.js` - the maths (model, scoring, training). No DOM, unit tested.
-- `src/plot.js`, `src/net.js` - the curve view and the network diagram (canvas 2D).
-- `src/main.js` - scenes and input.
-- `src/sound.js` - a few calm, very short, dry interface sounds (soft click, small pop, low thup, quiet swish) made with WebAudio. No music, no audio files. Silent while dragging and while learning.
+## Run it on your computer
 
-## Input and accessibility
-Pointer events (mouse, touch, pen). Keyboard fallback: click the plot, `[` / `]` pick a handle, arrow keys move it.
-Mute is remembered. Reduced-motion is respected.
+You need Python 3 (any recent version). There is nothing to install and nothing to build.
+
+```bash
+cd bent-lines
+python3 -m http.server 8124
+```
+
+Now open http://localhost:8124 in your browser.
+(Opening `index.html` by double-click will not work, because browsers block JavaScript modules on `file://`.)
+
+## Run the tests (optional)
+
+```bash
+node test/model.test.mjs                         # checks the maths (needs Node 18+)
+node test/sound.test.mjs http://localhost:8124   # checks every sound is quiet and short
+npm install playwright                           # one time, only for the next test
+node test/play.mjs http://localhost:8124 shots   # plays the whole thing at 4 screen sizes
+```
+
+The last two tests need the server above to be running.
+
+## Put it online (free)
+
+It is plain HTML/CSS/JS, so any static host works. On GitHub Pages: Settings -> Pages -> branch `main`, folder `/ (root)`.
+On Vercel or Netlify: import the repo, leave the build command empty.
+
+## What is in each file
+
+| File | What it is |
+| --- | --- |
+| `index.html` | The page skeleton. |
+| `style.css` | All the look and layout. |
+| `src/main.js` | The seven steps, buttons, hints and undo. Start reading here. |
+| `src/model.js` | The maths: the curve model, the score and the learning (Adam). No page code, so it is easy to test. |
+| `src/plot.js` | Draws the curve and the handles. |
+| `src/net.js` | Draws the little network diagram. |
+| `src/sound.js` | A few quiet sounds made in code (no audio files). |
+| `test/` | Maths tests, a sound check and a full playthrough in a real browser. |
+| `vendor/fonts/` | The font (Bricolage Grotesque, SIL Open Font License). |
+
+## Keyboard and accessibility
+
+Mouse, touch and pen all work. With a keyboard: click the plot, `[` and `]` pick a handle, arrow keys move it.
+Mute is remembered. Reduced motion is respected.
 
 ## Honest limits
-- It teaches one thing (1-D function fitting with ReLU bends). Real networks work in many dimensions; that is said, not shown.
-- In step 4 you place corners and the game works out the amounts; only step 6 is real learning by nudging.
-- The sounds are checked numerically (level, length, silence while dragging) but nobody has listened to them yet, and touch feel was not tested by a human; frame rate was measured only in headless Chromium.
-- Match score = 100 x (1 - rmse / sd(target)). It is a teaching number, not a benchmark.
+
+- It teaches one thing: fitting a curve in one dimension. Real networks work in many dimensions; that is said, not shown.
+- In step 4 you place the corners and the game works out the amounts behind the scenes. Only step 6 is real learning.
+- The match score is `100 x (1 - rmse / sd(target))`. It is a teaching number, not a benchmark.
+- Tested in a headless browser with simulated touches. Sounds are checked by numbers only; nobody has listened to them.
 
 ## Credits
-Font: Bricolage Grotesque (SIL OFL, see `vendor/fonts/OFL.txt`). Design principles from Nicky Case's
-"Explorable Explanations"; inspired by the spirit of PAIR Explorables, MLU-Explain and TensorFlow Playground. No code copied.
+
+Font: Bricolage Grotesque (SIL OFL, see `vendor/fonts/OFL.txt`). Design ideas from Nicky Case's *Explorable Explanations*;
+inspired by PAIR Explorables, MLU-Explain and TensorFlow Playground. No code was copied.
