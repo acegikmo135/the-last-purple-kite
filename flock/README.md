@@ -1,5 +1,7 @@
 # Three Rules Make a Flock
 
+Live version: https://three-rules-make-a-flock.vercel.app/
+
 A short, playable explorable. A flock of fish looks like it has a leader and a plan, but it has neither:
 each fish follows just **three tiny rules**. You switch them on one at a time and watch a crowd of dots become a living flock.
 
@@ -11,15 +13,25 @@ It is a simplification of how real animals flock (the classic "boids" model).
 
 ## Run it
 
+You need Python 3 (any recent version). Nothing to install, nothing to build.
+
 Plain HTML + CSS + JavaScript (ES modules), no build step. Browsers block ES modules from `file://`, so serve the folder:
 
 ```bash
-cd flock
+cd three-rules-flock
 python3 -m http.server 8123      # then open http://localhost:8123
 ```
 
-Deploy: upload the `flock/` folder to any static host (Vercel, Netlify, GitHub Pages, itch.io...).
+Deploy: upload this folder to any static host (Vercel, Netlify, GitHub Pages, itch.io...).
 Dev shortcut: `?skip&scene=3` jumps straight into a scene (0-6) without the start screen or sound.
+
+## Tests (optional)
+
+```bash
+node test/sim.test.mjs                          # checks the three rules (Node 18+)
+npm install playwright                         # one time, only for the next test
+node test/play.mjs http://localhost:8123 shots # plays the whole thing at 4 screen sizes (server must be running)
+```
 
 ## Files
 
