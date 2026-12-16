@@ -30,7 +30,7 @@ const steps = [
       for (const id of ['pitch', 'vol']) $(id).oninput = () => { st.moved[id] = true; paint($(id)); this.upd(); this.sound(); }; this.upd(); },
     upd() { $('pitchv').textContent = Math.round(st.f()) + ' Hz'; $('volv').textContent = $('vol').value + '%'; paint($('pitch')); paint($('vol')); },
     sound() { if (S.playing) audio.tone('a', st.f(), +$('vol').value / 100); },
-    draw() { grid(); const f = st.f(), a = +$('vol').value / 100, T = 0.02; trace(x => a * Math.sin(TAU * f * (x * T + now * 0.004)), COL.sky, 4); label('one fifth of a hundredth of a second', 10, H - 10, '#8a85a4', 12); },
+    draw() { grid(); const f = st.f(), a = +$('vol').value / 100, T = 0.02; trace(x => a * Math.sin(TAU * (f * x * T + now * 0.0004)), COL.sky, 4); label('one fifth of a hundredth of a second', 10, H - 10, '#8a85a4', 12); },
     chips: () => [['Moved the pitch', st.moved.pitch], ['Moved the volume', st.moved.vol]],
     say: () => `Pitch ${Math.round(st.f())} Hz = <b>${Math.round(st.f())}</b> wiggles every second. Higher pitch, tighter wiggles. Louder, taller.`,
     tip: () => !S.playing ? 'Press Hear it first. Headphones make this better.' : 'Slide the Pitch. Then slide the Volume.',
@@ -43,7 +43,7 @@ const steps = [
     enter() { Object.assign(st, { loud: false, quiet: false }); $('ph').oninput = () => { paint($('ph')); this.upd(); this.sound(); }; this.upd(); },
     upd() { const L = sumLoudness(1, 1, +$('ph').value); $('phv').textContent = $('ph').value + '°'; $('lb').style.width = Math.round(L * 100) + '%'; $('lb').style.background = L < 0.1 ? COL.mint : L > 0.95 ? COL.coral : COL.sky; if (L > 0.97) st.loud = true; if (L < 0.06) st.quiet = true; paint($('ph')); },
     sound() { if (S.playing) { audio.tone('a', 220, 0.7, 0); audio.tone('b', 220, 0.7, +$('ph').value); } },
-    draw() { grid(); const ph = rad($('ph').value), T = 0.0115, o = now * 0.0006, A = x => Math.sin(TAU * 220 * (x * T + o)), B = x => Math.sin(TAU * 220 * (x * T + o) + ph);
+    draw() { grid(); const ph = rad($('ph').value), T = 0.0115, o = now * 0.0004, A = x => Math.sin(TAU * (220 * x * T + o)), B = x => Math.sin(TAU * (220 * x * T + o) + ph);
       trace(A, COL.sky, 3, 0.2, [1, 0]); trace(B, COL.coral, 3, 0.2); trace(x => (A(x) + B(x)) / 2, COL.ink, 5, 0.38); label('blue', 10, 22, COL.sky); label('pink', 52, 22, COL.coral); label('both together', 98, 22, COL.ink); },
     chips: () => [['Loudest', st.loud], ['Silence', st.quiet]],
     say: () => { const L = sumLoudness(1, 1, +$('ph').value); return L > 0.97 ? 'Peaks meet peaks: <b>twice as strong</b>. Louder!' : L < 0.06 ? 'Peaks meet <b>dips</b>. They cancel. Silence!' : `The two waves partly fight each other. Loudness <b>${Math.round(L * 100)}%</b>.`; },
@@ -61,7 +61,7 @@ const steps = [
     frame(dt) { const d = beatRate(st.fm, +$('fb').value / 10); $('lb').style.width = clamp(d / 10, 0, 1) * 100 + '%'; $('lb').style.background = d < 0.25 ? COL.mint : COL.sky; if (!st.tuned) { st.hold = d < 0.3 ? st.hold + dt : 0; if (st.hold > 1) { st.tuned = true; } } },
     draw() { grid(); const d = beatRate(st.fm, +$('fb').value / 10), env = t => Math.abs(Math.cos(Math.PI * d * t)); const win = 2;
       trace(x => env(x * win), COL.coral, 3, 0.38); trace(x => -env(x * win), COL.coral, 3, 0.38); trace(x => env(x * win) * Math.sin(TAU * 34 * x * win), COL.ink, 1.5, 0.38);
-      const px = ((now * 0.5) % 1) * W; g.strokeStyle = 'rgba(29,27,47,.35)'; g.lineWidth = 2; g.beginPath(); g.moveTo(px, 0); g.lineTo(px, H); g.stroke(); label('two seconds', 10, H - 10, '#8a85a4', 12); },
+      const px = ((now * 0.0005) % 1) * W; g.strokeStyle = 'rgba(29,27,47,.35)'; g.lineWidth = 2; g.beginPath(); g.moveTo(px, 0); g.lineTo(px, H); g.stroke(); label('two seconds', 10, H - 10, '#8a85a4', 12); },
     chips: () => [['In tune', st.tuned]],
     say: () => { const d = beatRate(st.fm, +$('fb').value / 10); return st.tuned ? 'No wobble: <b>in tune</b>. Guitar players do exactly this.' : d < 0.3 ? 'Almost... hold still.' : `The wobble is <b>${fmt(d)}</b> a second. That is exactly how far apart the notes are.`; },
     tip: () => 'Wobbling fast means far apart. Slide so it slows down, then stops.',
@@ -79,7 +79,7 @@ const steps = [
     upd() { $('ptv').textContent = Math.round(this.f()) + ' Hz'; $('dlv').textContent = fmt(this.tau() * 1000, 2) + ' ms'; paint($('pt')); paint($('dl')); const r = this.left(); if (st.flip && this.tau() >= 0.0002) { if (this.f() <= 200 && r < 0.5) st.low = true; if (this.f() >= 1200 && r > 1.2) st.high = true; } },
     left() { return st.flip ? residual(this.f(), this.tau()) : 1; },
     sound() { if (!S.playing) return; const f = this.f(); audio.tone('n', f, 0.7, 0); if (st.flip) audio.tone('a', f, 0.7, 180 - 360 * f * this.tau()); else audio.tone('a', f, 0, 0); },
-    draw() { grid(); const f = this.f(), tau = this.tau(), T = 6 / f, o = now * 0.15 / f, N = x => Math.sin(TAU * f * (x * T + o)), A = x => -Math.sin(TAU * f * (x * T + o - tau));
+    draw() { grid(); const f = this.f(), tau = this.tau(), T = 6 / f, o = now * 0.0004, N = x => Math.sin(TAU * (f * x * T + o)), A = x => -Math.sin(TAU * (f * (x * T - tau) + o));
       trace(N, COL.grey, 3, 0.2); if (st.flip) { trace(A, COL.coral, 3, 0.2); trace(x => (N(x) + A(x)) / 2, COL.ink, 5, 0.38); } else trace(N, COL.ink, 5, 0.38);
       label('noise', 10, 22, '#8a85a4'); if (st.flip) { label('flipped copy', 62, 22, COL.coral); label('what you hear', 160, 22, COL.ink); } },
     chips: () => [['Tried low', st.low], ['Tried high', st.high]],
@@ -117,7 +117,7 @@ const steps = [
     left() { return puzzleLeft(st.noise, this.anti()); },
     upd() { $('a1v').textContent = Math.round($('a1').value) + '%'; $('p1v').textContent = $('p1').value + '°'; $('a2v').textContent = Math.round($('a2').value) + '%'; $('p2v').textContent = $('p2').value + '°'; ['a1', 'p1', 'a2', 'p2'].forEach(i => paint($(i))); if (this.left() < 0.05) st.solved = true; },
     sound() { if (!S.playing) return; const a = this.anti(); st.noise.forEach((n, i) => { audio.tone('n' + i, st.freqs[i], n.amp); audio.tone('c' + i, st.freqs[i], a[i].amp, a[i].phase + 0); }); },
-    draw() { grid(); const a = this.anti(), T = 0.04, o = now * 0.0004, N = x => st.noise.reduce((s, n, i) => s + n.amp * Math.sin(TAU * st.freqs[i] * (x * T + o) + rad(n.phase)), 0), A = x => a.reduce((s, c, i) => s + c.amp * Math.sin(TAU * st.freqs[i] * (x * T + o) + rad(c.phase)), 0);
+    draw() { grid(); const a = this.anti(), T = 0.04, o = now * 0.0004, N = x => st.noise.reduce((s, n, i) => s + n.amp * Math.sin(TAU * (st.freqs[i] * x * T + o) + rad(n.phase)), 0), A = x => a.reduce((s, c, i) => s + c.amp * Math.sin(TAU * (st.freqs[i] * x * T + o) + rad(c.phase)), 0);
       trace(N, COL.grey, 3, 0.26); trace(A, COL.coral, 3, 0.26); trace(x => N(x) + A(x), COL.ink, 5, 0.26); label('hum', 10, 22, '#8a85a4'); label('your copy', 52, 22, COL.coral); label('what is left', 140, 22, COL.ink); },
     chips: () => [['Under 5%', st.solved]],
     say() { const L = this.left(); return L < 0.05 ? 'Silence! You made quiet by adding sound. <b>' + Math.round(L * 100) + '%</b> left.' : `Left over: <b>${Math.round(L * 100)}%</b> of the hum. A flipped copy has the same size, shifted by half a wave.`; },
