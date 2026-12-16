@@ -1,0 +1,16 @@
+import assert from 'node:assert/strict';
+import { SR, WIN, BIN_HZ, TUNES, DECOY, midi, column, fft, renderTune, renderHum, addNoise, spectrogram, peaks, pairsOf, buildIndex, identify, clipOf, noiseOf, noteName } from '../src/lib.js';
+let n = 0; const t = (name, f) => { f(); n++; console.log('ok -', name); };
+t('the Fourier transform finds a 440 Hz tone', () => { const x = Float32Array.from({ length: WIN }, (_, i) => Math.sin(6.2832 * 440 * i / SR)), c = column(x, 0); let k = 0; for (let i = 1; i < c.length; i++) if (c[i] > c[k]) k = i; assert.ok(Math.abs(k * BIN_HZ - 440) < BIN_HZ, 'peak at ' + k * BIN_HZ); });
+t('two tones give two peaks', () => { const x = Float32Array.from({ length: WIN }, (_, i) => Math.sin(6.2832 * 300 * i / SR) + Math.sin(6.2832 * 900 * i / SR)); const c = column(x, 0), pk = []; for (let i = 2; i < c.length - 2; i++) if (c[i] > 0.4 && c[i] >= c[i - 1] && c[i] >= c[i + 1]) pk.push(Math.round(i * BIN_HZ)); assert.equal(pk.length, 2); });
+t('note names', () => { assert.equal(noteName(440), 'A4'); assert.equal(noteName(midi(60)), 'C4'); });
+const index = buildIndex(TUNES); console.log('   pairs per tune:', index.info.map(i => i.pairs).join(', '), '| stars:', index.info.map(i => i.pk.length).join(', '));
+t('every tune is found from a clean 5 s clip, with the right offset', () => { TUNES.forEach((tn, id) => { const off = 1.0 + id * 0.7, r = identify(index, clipOf(index.info[id].x, off, 5)); assert.equal(r.id, id, tn.name + ' got ' + r.id + ' votes ' + r.votes); assert.ok(Math.abs(r.best.off * 256 / SR - off) < 0.1, 'offset ' + (r.best.off * 256 / SR) + ' vs ' + off); }); });
+t('it survives loud noise (level 0.4)', () => { let ok = 0; TUNES.forEach((tn, id) => { const r = identify(index, addNoise(clipOf(index.info[id].x, 2, 5), 0.4, false, 20 + id)); if (r.id === id) ok++; }); assert.ok(ok >= 5, ok + ' of 6'); });
+t('and cafe chatter (level 0.5)', () => { let ok = 0; TUNES.forEach((tn, id) => { const r = identify(index, addNoise(clipOf(index.info[id].x, 3, 5), 0.5, true, 30 + id)); if (r.id === id) ok++; }); assert.ok(ok >= 5, ok + ' of 6'); });
+t('very loud noise breaks it (level 1.0, cafe)', () => { let fail = 0; TUNES.forEach((tn, id) => { const r = identify(index, addNoise(clipOf(index.info[id].x, 2, 5), 1.0, true, 40 + id)); if (r.id !== id) fail++; }); assert.ok(fail >= 4, 'only ' + fail + ' failed'); });
+t('the decoy (same notes, other rhythm) is NOT matched', () => { const x = renderTune(DECOY); let wrong = 0; for (const off of [1, 2.5, 4]) { const r = identify(index, clipOf(x, off, 5)); if (r.id === 0) wrong++; } assert.equal(wrong, 0, 'decoy matched tune 0'); });
+t('humming is not matched', () => { const x = renderHum(TUNES[0]); const r = identify(index, clipOf(x, 1, 5)); assert.equal(r.id, -1, 'hum matched ' + r.id); });
+t('keeping only 1 star per second is too little, 30 is plenty', () => { const x = clipOf(index.info[1].x, 2, 5); const idx1 = buildIndex(TUNES, 1); const few = identify(idx1, x, 1), many = identify(index, x, 30); assert.equal(many.id, 1); assert.ok(few.votes < many.votes, `${few.votes} vs ${many.votes}`); });
+t('the stars are a tiny part of the picture', () => { const cols = spectrogram(index.info[0].x), dots = cols.length * 128, st = index.info[0].pk.length; assert.ok(st / dots < 0.02, st + ' of ' + dots); });
+console.log(n + ' tests passed');
