@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#f6f4ef">
+<title>Four small explorables</title>
+<meta name="description" content="Four short, hands-on explorables: GPS, noise-cancelling headphones, the blue sky, and how Shazam hears a song. Play in your browser. No install.">
+<style>
+  :root { --bg: #f6f4ef; --ink: #1c1b22; --mute: #6c6a76; --line: #e4e0d6; --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--sans); -webkit-font-smoothing: antialiased; line-height: 1.45; }
+  main { max-width: 980px; margin: 0 auto; padding: 56px 20px 64px; }
+  header { max-width: 560px; margin-bottom: 36px; }
+  h1 { margin: 0 0 12px; font-family: var(--serif); font-weight: 500; font-size: clamp(34px, 8vw, 54px); line-height: 1.05; letter-spacing: -.02em; }
+  header p { margin: 0; color: var(--mute); font-size: 17px; }
+  .grid { display: grid; gap: 18px; grid-template-columns: 1fr; }
+  @media (min-width: 700px) { .grid { grid-template-columns: 1fr 1fr; gap: 22px; } }
+  a.card { display: flex; flex-direction: column; color: inherit; text-decoration: none; background: #fff; border: 1px solid var(--line); border-radius: 20px; overflow: hidden; transition: transform .15s, box-shadow .15s, border-color .15s; }
+  a.card:hover, a.card:focus-visible { transform: translateY(-3px); box-shadow: 0 14px 40px rgba(28,27,34,.12); border-color: #cfcabb; outline: none; }
+  a.card:focus-visible { box-shadow: 0 0 0 3px #1c1b22; }
+  .art { height: 150px; display: block; width: 100%; }
+  .body { padding: 18px 20px 20px; display: flex; flex-direction: column; gap: 6px; flex: 1; }
+  .tag { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--mute); font-weight: 600; }
+  h2 { margin: 0; font-size: 22px; line-height: 1.2; letter-spacing: -.01em; }
+  .body p { margin: 0; color: var(--mute); font-size: 15px; }
+  .go { margin-top: auto; padding-top: 12px; font-weight: 650; font-size: 15px; } .go span { display: inline-block; transition: transform .15s; } a.card:hover .go span { transform: translateX(4px); }
+  footer { margin-top: 36px; color: var(--mute); font-size: 14px; }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Four small explorables</h1>
+    <p>Short, hands-on pages. You do things, guess first, and find out why. Each takes about 6 minutes, works on a phone, and needs no install.</p>
+  </header>
+  <div class="grid">
+    <a class="card" href="./sky/">
+      <svg class="art" viewBox="0 0 400 150" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><linearGradient id="g1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#16346e"/><stop offset=".55" stop-color="#d66a5a"/><stop offset="1" stop-color="#ffb35c"/></linearGradient><radialGradient id="g1s"><stop offset="0" stop-color="#fff3c8"/><stop offset="1" stop-color="#fff3c800"/></radialGradient></defs><rect width="400" height="150" fill="url(#g1)"/><circle cx="260" cy="112" r="46" fill="url(#g1s)"/><circle cx="260" cy="112" r="11" fill="#fff4d6"/><path d="M0 130 Q70 112 140 128 T290 126 T400 124 V150 H0Z" fill="#0b0f1d"/></svg>
+      <div class="body"><span class="tag">Light · Physics</span><h2>Why is the sky blue?</h2><p>And why does it turn red at sunset, and blue on Mars? Fire photons, drag the sun, build a green sunset.</p><div class="go">Play <span>→</span></div></div>
+    </a>
+    <a class="card" href="./shazam/">
+      <svg class="art" viewBox="0 0 400 150" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="400" height="150" fill="#120a24"/><g stroke="#2be3ff" stroke-width="2" opacity=".7"><path d="M70 92 L130 60 M130 60 L190 84 M190 84 L260 44 M260 44 L330 76"/></g><g fill="#ff3d9a"><circle cx="70" cy="92" r="5"/><circle cx="130" cy="60" r="5"/><circle cx="190" cy="84" r="5"/><circle cx="260" cy="44" r="5"/><circle cx="330" cy="76" r="5"/></g><g fill="#7a55d6" opacity=".7"><circle cx="40" cy="40" r="2"/><circle cx="100" cy="120" r="2"/><circle cx="160" cy="28" r="2"/><circle cx="230" cy="118" r="2"/><circle cx="300" cy="120" r="2"/><circle cx="360" cy="34" r="2"/></g></svg>
+      <div class="body"><span class="tag">Sound · Code</span><h2>How does Shazam hear a song?</h2><p>Turn sound into a picture, keep the brightest dots, and name a tune through a noisy cafe.</p><div class="go">Play <span>→</span></div></div>
+    </a>
+    <a class="card" href="./gps/">
+      <svg class="art" viewBox="0 0 400 150" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="400" height="150" fill="#fafafa"/><g stroke="#e3e5e8" stroke-width="1"><path d="M0 30H400M0 75H400M0 120H400M80 0V150M200 0V150M320 0V150"/></g><g fill="none" stroke="#2563eb" stroke-width="2"><circle cx="120" cy="40" r="70"/><circle cx="280" cy="30" r="78"/><circle cx="200" cy="140" r="64"/></g><circle cx="205" cy="82" r="8" fill="#2563eb"/><g fill="#111418"><path d="M120 30l8 14h-16z"/><path d="M280 20l8 14h-16z"/><path d="M200 130l8 14h-16z"/></g></svg>
+      <div class="body"><span class="tag">Maps · Time</span><h2>How does GPS find you?</h2><p>Circles from three towers, a wrong clock, and a surprise from Einstein. Place the satellites yourself.</p><div class="go">Play <span>→</span></div></div>
+    </a>
+    <a class="card" href="./quiet/">
+      <svg class="art" viewBox="0 0 400 150" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="400" height="150" fill="#fff6e3"/><path d="M0 75 C25 20 50 20 75 75 S125 130 150 75 S200 20 225 75 S275 130 300 75 S350 20 375 75 S400 90 400 75" fill="none" stroke="#1d1a14" stroke-width="3" transform="translate(0 -18)"/><path d="M0 75 C25 130 50 130 75 75 S125 20 150 75 S200 130 225 75 S275 20 300 75 S350 130 375 75 S400 60 400 75" fill="none" stroke="#ff5a4d" stroke-width="3" transform="translate(0 18)"/><path d="M0 75H400" stroke="#1d1a14" stroke-width="3" stroke-dasharray="2 9" stroke-linecap="round"/></svg>
+      <div class="body"><span class="tag">Waves · Sound</span><h2>How do noise-cancelling headphones work?</h2><p>Add a flipped sound to erase the first one. See why engines vanish and chatter does not.</p><div class="go">Play <span>→</span></div></div>
+    </a>
+  </div>
+  <footer>Everything you see and hear is made in code. No images, no audio files, no tracking.</footer>
+</main>
+</body>
+</html>
