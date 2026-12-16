@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffffff">
+<title>How GPS Finds You</title>
+<meta name="description" content="Your phone finds you using satellites that never hear from you. Play with the circles, the clock error and Einstein's correction.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <section id="map" aria-label="The map. Drag the dots.">
+    <canvas id="cv"></canvas>
+    <button id="mute" class="icon" aria-label="Sound on or off"></button>
+  </section>
+  <aside id="sheet">
+    <div class="meta"><span id="step">1 / 6</span><div id="bar"><i></i></div></div>
+    <h1 id="title"></h1>
+    <p id="text"></p>
+    <div id="ctl"></div>
+    <p id="status" aria-live="polite"></p>
+    <p id="tip"></p>
+    <div class="nav"><button id="hintBtn" class="ghost">Hint</button><span class="sp"></span><button id="back" class="ghost">Back</button><button id="next" class="solid">Continue</button></div>
+  </aside>
+</div>
+<div id="start" class="overlay">
+  <div class="card">
+    <p class="eyebrow">An explorable</p>
+    <h1>How GPS finds&nbsp;you</h1>
+    <p class="lead">Your phone knows where you are to a few metres, using satellites 20,000 km away that never hear a word from you. How?</p>
+    <button id="startBtn" class="solid big">Start</button>
+    <p class="small">About 6 minutes. Sound is optional, and made in code.</p>
+  </div>
+</div>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
